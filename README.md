@@ -34,7 +34,8 @@ Dự án được thiết kế với **Android là nền tảng xuất bản ch�
    - `OpenJDK`
    - `Android SDK & NDK Tools`
 3. **Đường dẫn thư mục dự án:** Giữ dự án ở đường dẫn không có dấu tiếng Việt và không có ký tự đặc biệt (ví dụ: `D:\BTVN\AR\final_project\VietnameseLetterTracing_Android`) để tránh lỗi trình biên dịch Android NDK/Gradle.
-4. **Không cần cài thêm gói bên ngoài:** Hai gói lõi `com.ptc.vuforia.engine-11.4.4.tgz` và `com.github.homuler.mediapipe-0.16.3.tgz` đã được đóng gói sẵn cục bộ trong thư mục `Packages/`.
+4. **Git** (khuyên dùng [Git for Windows](https://git-scm.com/download/win)) để clone dự án.
+5. **Hai gói lõi phải tải riêng:** `com.ptc.vuforia.engine-11.4.4.tgz` (~132 MB) và `com.github.homuler.mediapipe-0.16.3.tgz` (~277 MB) **không có trên GitHub** vì vượt giới hạn 100 MB/file. Xem hướng dẫn tải tại [Mục 3](#3-tải-dự-án-về-máy--bổ-sung-các-gói-bắt-buộc).
 
 ### 2.2. Trên điện thoại / máy tính bảng Android
 - **Hệ điều hành:** **Android 10.0 trở lên** (`Minimum API Level 29`).
@@ -50,12 +51,69 @@ Dự án được thiết kế với **Android là nền tảng xuất bản ch�
 
 ---
 
-## 3. Hướng dẫn cấu hình & Build ra thiết bị Android
+## 3. Tải dự án về máy & bổ sung các gói bắt buộc
+
+> [!IMPORTANT]
+> Repo GitHub **không chứa** thư mục `Library/` (cache Unity, tự sinh lại khi mở dự án) và **không chứa 2 file `.tgz`** trong `Packages/`. Phải đặt đủ 2 file `.tgz` vào `Packages/` **trước khi mở dự án bằng Unity**, nếu không Unity sẽ báo lỗi thiếu package / vào *Safe Mode*.
+
+### Bước 1: Clone dự án từ GitHub
+Mở **PowerShell** / **Git Bash** tại thư mục muốn lưu (đường dẫn **không dấu, không khoảng trắng**, ví dụ `D:\Projects`) và chạy:
+
+```bash
+git clone https://github.com/congdeptrycoder/VietnameseLetterTracingAR.git VietnameseLetterTracing_Android
+cd VietnameseLetterTracing_Android
+```
+
+Nếu đã clone trước đó, cập nhật bản mới nhất bằng:
+
+```bash
+git pull origin main
+```
+
+### Bước 2: Tải gói MediaPipe Unity Plugin `0.16.3`
+1. Truy cập trang Releases: <https://github.com/homuler/MediaPipeUnityPlugin/releases/tag/v0.16.3>
+2. Ở mục **Assets**, tải file **`com.github.homuler.mediapipe-0.16.3.tgz`**.
+3. Chép file vào thư mục `Packages/` của dự án, **giữ nguyên tên file**:
+   ```
+   VietnameseLetterTracing_Android/Packages/com.github.homuler.mediapipe-0.16.3.tgz
+   ```
+
+### Bước 3: Tải gói Vuforia Engine `11.4.4`
+1. Đăng nhập / đăng ký tài khoản miễn phí tại <https://developer.vuforia.com/downloads>.
+2. Ở mục **SDK > Unity**, chọn phiên bản **Vuforia Engine 11.4.4** (nếu trang chỉ hiển thị bản mới nhất, mở mục *Previous versions / Archive*) và tải file **`add-vuforia-package-11-4-4.unitypackage`**.
+3. Lấy file `.tgz` từ gói này theo **1 trong 2 cách**:
+   - **Cách 1 (đơn giản nhất):** Nhờ người đã có dự án gửi trực tiếp file `com.ptc.vuforia.engine-11.4.4.tgz` (qua Google Drive, USB...) rồi chép vào `Packages/`.
+   - **Cách 2 (tự tạo từ bản chính thức):** Mở một dự án Unity trống bất kỳ bằng cùng phiên bản Unity → **Assets > Import Package > Custom Package...** → chọn file `add-vuforia-package-11-4-4.unitypackage` → bấm **Import**, khi hiện hộp thoại Vuforia thì bấm **Update / Install**. Sau đó vào thư mục `Packages/` của dự án trống đó, chép file **`com.ptc.vuforia.engine-11.4.4.tgz`** sang thư mục `Packages/` của dự án này.
+
+### Bước 4: Kiểm tra trước khi mở Unity
+Thư mục `Packages/` phải có đủ 4 file sau:
+
+```
+Packages/
+├── com.github.homuler.mediapipe-0.16.3.tgz   ← tự tải (Bước 2)
+├── com.ptc.vuforia.engine-11.4.4.tgz         ← tự tải (Bước 3)
+├── manifest.json                             ← có sẵn trong repo
+└── packages-lock.json                        ← có sẵn trong repo
+```
+
+Có thể kiểm tra nhanh bằng PowerShell:
+
+```powershell
+Get-ChildItem Packages\*.tgz | Select-Object Name, @{n='MB';e={[math]::Round($_.Length/1MB)}}
+```
+
+> [!NOTE]
+> - Các package còn lại (URP, Input System, uGUI, Timeline...) Unity sẽ **tự tải về qua Internet** theo `manifest.json` ở lần mở đầu tiên, không cần cài thủ công.
+> - Vuforia License Key đã được cấu hình sẵn trong `Assets/Resources/VuforiaConfiguration.asset`. Nếu khi chạy báo lỗi license, tạo key miễn phí mới tại <https://developer.vuforia.com/license-manager> rồi dán vào **Window > Vuforia Configuration > App License Key**.
+> - Model nhận diện bàn tay `hand_landmarker.task` đã có sẵn trong `Assets/StreamingAssets/`.
+
+---
+
+## 4. Hướng dẫn cấu hình & Build ra thiết bị Android
 
 ### Bước 1: Mở dự án và nạp Scene chính
-1. Mở **Unity Hub** → nhấn **Add > Add project from disk** → chọn thư mục:
-   `D:\BTVN\AR\final_project\VietnameseLetterTracing_Android`
-2. Mở dự án bằng Unity `6000.6.9f1` và đợi Unity import xong tài nguyên lần đầu.
+1. Mở **Unity Hub** → nhấn **Add > Add project from disk** → chọn thư mục dự án vừa clone (ví dụ `D:\Projects\VietnameseLetterTracing_Android`).
+2. Mở dự án bằng Unity `6000.6.9f1` (nếu Unity Hub báo chưa cài phiên bản này, bấm **Install Version** kèm module Android Build Support như Mục 2.1) và đợi Unity import xong tài nguyên lần đầu *(lần đầu có thể mất 10 – 20 phút do phải tạo lại thư mục `Library/`)*.
 3. Trong cửa sổ **Project**, mở scene chính tại:
    `Assets/Scenes/SampleScene.unity`
 
@@ -106,7 +164,7 @@ Bạn có thể chọn **1 trong 2 cách** sau:
 
 ---
 
-## 4. Hướng dẫn chạy và trải nghiệm trên thiết bị Android
+## 5. Hướng dẫn chạy và trải nghiệm trên thiết bị Android
 
 1. **Cấp quyền Camera:** Ngay lần đầu mở ứng dụng, Android sẽ hỏi quyền truy cập máy ảnh → chọn **Trong khi dùng ứng dụng (While using the app)**.
 2. **Màn hình Chờ (`BÉ VUI HỌC CHỮ CÁI LỚP 1`):**
@@ -135,7 +193,12 @@ Bạn có thể chọn **1 trong 2 cách** sau:
 
 ---
 
-## 5. Xử lý các lỗi thường gặp khi Build & Chạy Android
+## 6. Xử lý các lỗi thường gặp khi Build & Chạy Android
+
+- **Unity báo `Cannot perform upm operation` / `Package ... could not be found` / mở vào *Safe Mode* ngay lần đầu:**
+  - Thiếu hoặc sai tên file `.tgz` trong `Packages/`. Bấm **Ignore / Exit Safe Mode**, đóng Unity, chép đủ 2 file theo [Mục 3](#3-tải-dự-án-về-máy--bổ-sung-các-gói-bắt-buộc) rồi mở lại dự án.
+- **Lỗi `Script missing` / màn hình hồng (pink) sau khi mở dự án:**
+  - Đợi Unity import xong hoàn toàn; nếu vẫn lỗi, đóng Unity, xóa thư mục `Library/` trong dự án và mở lại để Unity tạo lại cache.
 
 - **Màn hình đen sau khi mở ứng dụng trên điện thoại:**
   - Kiểm tra lại quyền Camera trong *Cài đặt điện thoại > Ứng dụng > LetterTracingAR > Quyền > Máy ảnh > Cho phép*.
