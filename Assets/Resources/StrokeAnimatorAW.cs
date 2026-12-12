@@ -1,9 +1,14 @@
 
+using System;
 using System.Collections;
 using UnityEngine;
 
 public class AW : MonoBehaviour
 {
+    public event Action OnAnimationStarted;
+    public event Action OnAnimationCompleted;
+    public event Action OnAnimationCleared;
+
     [Header("Nhập đúng Width của ImageTarget (Inspector)")]
     public float targetWidth = 0.21f;
 
@@ -97,16 +102,18 @@ public class AW : MonoBehaviour
         foreach (Transform c in transform)
             Destroy(c.gameObject);
 
+        OnAnimationStarted?.Invoke();
         StartCoroutine(Run());
     }
 
     public void Clear()
     {
-    StopAllCoroutines();
-    foreach (Transform c in transform)
-    {
-        Destroy(c.gameObject);
-    }
+        StopAllCoroutines();
+        foreach (Transform c in transform)
+        {
+            Destroy(c.gameObject);
+        }
+        OnAnimationCleared?.Invoke();
     }
     IEnumerator Run()
     {
@@ -153,7 +160,10 @@ public class AW : MonoBehaviour
                 yield return null;
             }
 
-            yield return new WaitForSeconds(pauseBetweenStrokes);
+            if (s < strokes.Length - 1)
+                yield return new WaitForSeconds(pauseBetweenStrokes);
         }
+
+        OnAnimationCompleted?.Invoke();
     }
 }

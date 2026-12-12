@@ -1,64 +1,582 @@
+using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
+using Vuforia;
 
+/// <summary>
+/// Điều khiển hoạt ảnh theo vết 3D (StrokeReveal) kết hợp đổ bóng mềm thời gian thực (ARShadowCatcher)
+/// cho cả chữ 'a' (2 nét 3D) và chữ 'ă' (3 nét 3D, tự động sinh thêm mesh ống 3D cho dấu trăng nếu thiếu).
+/// Đồng thời tự động căn góc đèn Directional Light và cấu hình Shadow Distance sắc nét trên cả PC & Android.
+/// </summary>
 public class StrokeMeshAnimator : MonoBehaviour
 {
-    [Header("Gắn 2 MeshRenderer của chữ A")]
+    public event Action OnAnimationStarted;
+    public event Action OnAnimationCompleted;
+    public event Action OnAnimationCleared;
+
+    [Header("Định danh chữ cái ('a' hoặc 'aw', tự nhận diện từ ImageTarget nếu để trống)")]
+    public string letterId = "";
+    [Tooltip("Bật tự động tạo nét 3D thứ 3 (dấu trăng) cho chữ 'ă' nếu model FBX mới chỉ có 2 nét")]
+    public bool autoBuildBreveForAW = true;
+
+    [Header("Các MeshRenderer nét chữ 3D")]
     public MeshRenderer stroke1; // Nét 1 (bụng chữ)
     public MeshRenderer stroke2; // Nét 2 (nét móc)
+    public MeshRenderer stroke3; // Nét 3 (dấu trăng chữ ă - tự sinh nếu để trống với chữ ă)
 
-    [Header("Thời gian vẽ (giây)")]
-    public float stroke1Duration = 2.0f; // Thời gian vẽ nét 1
-    public float pauseBetweenStrokes = 0.3f; // Thời gian nghỉ giữa 2 nét
-    public float stroke2Duration = 0.8f; // Thời gian vẽ nét 2
+    [Header("Thời gian vẽ từng nét (giây)")]
+    public float stroke1Duration = 2.0f;
+    public float pauseBetweenStrokes = 0.3f;
+    public float stroke2Duration = 0.85f;
+    public float stroke3Duration = 0.65f;
 
-    private Material mat1;
-    private Material mat2;
+    [Header("Cấu hình đổ bóng AR xuống mặt thẻ")]
+    public Material shadowCatcherMaterial;
+    public Vector3 cardLightEulerOffset = new Vector3(72f, -25f, 0f);
+
+    private readonly List<Material> strokeMaterials = new List<Material>();
+    private readonly List<float> strokeDurations = new List<float>();
+    private Mesh generatedBreveMesh;
+    private Transform parentTargetTransform;
+    private ImageTargetBehaviour parentImageTarget;
+    private Light cachedDirectionalLight;
+    private GameObject runtimeShadowPlane;
+    private bool isPrepared;
+
+    private static StrokeMeshAnimator activeLightOwner;
 
     void Awake()
     {
-        // Tạo bản sao Material riêng biệt cho từng nét để điều khiển tiến độ độc lập
-        if (stroke1 != null) mat1 = stroke1.material;
-        if (stroke2 != null) mat2 = stroke2.material;
-        Clear();
+        EnsurePrepared();
+        ResetStrokes();
     }
 
-    // Hàm gọi khi muốn xem lại / bắt đầu vẽ
+    void LateUpdate()
+    {
+        // Giữ hướng đèn chiếu theo mặt phẳng thẻ chữ đang hiển thị để bóng đổ luôn mềm và đúng góc trên mọi tư thế cầm thẻ
+        if (activeLightOwner == this && parentTargetTransform != null)
+        {
+            Light dirLight = ResolveDirectionalLight();
+            if (dirLight != null)
+            {
+                dirLight.transform.rotation = parentTargetTransform.rotation * Quaternion.Euler(cardLightEulerOffset);
+            }
+        }
+    }
+
+    void OnDestroy()
+    {
+        if (activeLightOwner == this)
+            activeLightOwner = null;
+
+        if (generatedBreveMesh != null)
+        {
+            Destroy(generatedBreveMesh);
+            generatedBreveMesh = null;
+        }
+    }
+
+    private void EnsurePrepared()
+    {
+        if (isPrepared)
+            return;
+        isPrepared = true;
+
+        EnforceSharpARShadowSettings();
+
+        parentImageTarget = GetComponentInParent<ImageTargetBehaviour>(true);
+        parentTargetTransform = parentImageTarget != null ? parentImageTarget.transform : transform.parent;
+
+        if (string.IsNullOrWhiteSpace(letterId) && parentImageTarget != null)
+        {
+            letterId = parentImageTarget.TargetName;
+        }
+        string normId = (letterId ?? string.Empty).Trim().ToLowerInvariant();
+
+        // Chữ 'a' chưa có mesh FBX: dựng 2 nét ống 3D từ tọa độ nét của StrokeAnimator
+        if (normId == "a" && stroke1 == null)
+            BuildProceduralLetterFromStrokeAnimator();
+
+        // Cấu hình đổ bóng cho stroke1 & stroke2
+        ConfigureStrokeRenderer(stroke1);
+        ConfigureStrokeRenderer(stroke2);
+
+        // Nâng nhẹ stroke2 lên 0.4mm theo trục pháp tuyến thẻ để triệt tiêu z-fighting tại điểm giao với bụng chữ
+        if (stroke1 != null && stroke2 != null && parentTargetTransform != null)
+        {
+            Vector3 worldOffset = parentTargetTransform.up * 0.0004f;
+            stroke2.transform.position += worldOffset;
+        }
+
+        // Nếu là chữ 'ă' ('aw') mà chưa có mesh nét 3 (dấu trăng), tự động dựng mesh ống 3D bo tròn khớp tỉ lệ bụng chữ
+        if ((normId == "aw" || normId == "ă") && autoBuildBreveForAW && stroke3 == null && stroke1 != null)
+        {
+            stroke3 = BuildProceduralBreveStroke3D();
+        }
+        ConfigureStrokeRenderer(stroke3);
+
+        // Đảm bảo mặt phẳng hứng bóng ARShadowCatcher tồn tại dưới chân model chữ
+        EnsureShadowCatcherPlane();
+
+        // Thu thập danh sách Material riêng biệt cho từng nét
+        strokeMaterials.Clear();
+        strokeDurations.Clear();
+
+        if (stroke1 != null)
+        {
+            strokeMaterials.Add(stroke1.material);
+            strokeDurations.Add(Mathf.Max(0.15f, stroke1Duration));
+        }
+        if (stroke2 != null)
+        {
+            strokeMaterials.Add(stroke2.material);
+            strokeDurations.Add(Mathf.Max(0.15f, stroke2Duration));
+        }
+        if (stroke3 != null)
+        {
+            strokeMaterials.Add(stroke3.material);
+            strokeDurations.Add(Mathf.Max(0.15f, stroke3Duration));
+        }
+    }
+
+    private readonly List<Mesh> proceduralMeshes = new List<Mesh>();
+
+    private void BuildProceduralLetterFromStrokeAnimator()
+    {
+        StrokeAnimator src = parentTargetTransform != null
+            ? parentTargetTransform.GetComponentInChildren<StrokeAnimator>(true)
+            : FindAnyObjectByType<StrokeAnimator>(FindObjectsInactive.Include);
+        Shader sh = Shader.Find("Custom/StrokeReveal");
+        if (src == null || sh == null)
+        {
+            Debug.LogWarning("[StrokeMeshAnimator] Không dựng được nét 3D chữ a (thiếu StrokeAnimator hoặc shader).");
+            return;
+        }
+
+        float bw = src.BoxWidthMeters;
+        float bh = src.BoxHeightMeters;
+        float y = 0.0032f;
+        float radius = 0.0028f;
+        Vector2[][] strokes = src.StrokesNormalized;
+        MeshRenderer[] made = new MeshRenderer[strokes.Length];
+
+        for (int s = 0; s < strokes.Length; s++)
+        {
+            Vector3[] pts = new Vector3[strokes[s].Length];
+            for (int i = 0; i < pts.Length; i++)
+                pts[i] = new Vector3((strokes[s][i].x - 0.5f) * bw, y, (strokes[s][i].y - 0.5f) * bh);
+
+            Mesh mesh = BuildRoundedTubeMesh(pts, radius, 14, 4);
+            proceduralMeshes.Add(mesh);
+
+            GameObject go = new GameObject("Stroke" + (s + 1) + "_Tube3D");
+            go.transform.SetParent(transform, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            MeshRenderer mr = go.AddComponent<MeshRenderer>();
+            Material m = new Material(sh);
+            m.SetColor("_Color", new Color(1f, 0.1f, 0.12f, 1f));
+            m.SetFloat("_Progress", 0f);
+            mr.sharedMaterial = m;
+            made[s] = mr;
+        }
+
+        if (made.Length > 0) stroke1 = made[0];
+        if (made.Length > 1) stroke2 = made[1];
+    }
+
+    private static void ConfigureStrokeRenderer(MeshRenderer mr)
+    {
+        if (mr == null)
+            return;
+
+        mr.shadowCastingMode = ShadowCastingMode.On;
+        mr.receiveShadows = false;
+    }
+
+    private void EnforceSharpARShadowSettings()
+    {
+        // Đảm bảo bóng đổ AR ở khoảng cách thẻ 20cm luôn bật và sắc nét trên cả Android lẫn PC Editor
+        QualitySettings.shadows = ShadowQuality.All;
+        QualitySettings.shadowResolution = ShadowResolution.High;
+        QualitySettings.shadowProjection = ShadowProjection.StableFit;
+        QualitySettings.shadowCascades = 1;
+        if (QualitySettings.shadowDistance > 6f || QualitySettings.shadowDistance < 1f)
+        {
+            QualitySettings.shadowDistance = 4.5f;
+        }
+
+        Light dirLight = ResolveDirectionalLight();
+        if (dirLight != null)
+        {
+            dirLight.shadows = LightShadows.Soft;
+            dirLight.shadowStrength = 1f;
+            dirLight.shadowBias = 0.005f;
+            dirLight.shadowNormalBias = 0.05f;
+            dirLight.shadowNearPlane = 0.1f;
+            if (dirLight.intensity < 1.5f)
+                dirLight.intensity = 2.0f;
+        }
+    }
+
+    private Light ResolveDirectionalLight()
+    {
+        if (cachedDirectionalLight != null && cachedDirectionalLight.isActiveAndEnabled)
+            return cachedDirectionalLight;
+
+        Light[] lights = FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int i = 0; i < lights.Length; i++)
+        {
+            if (lights[i] != null && lights[i].type == LightType.Directional)
+            {
+                cachedDirectionalLight = lights[i];
+                // Đưa đèn ra cấp gốc Scene nếu đang nằm dưới một ImageTarget bị ẩn để dùng chung ổn định cho cả chữ a và ă
+                if (cachedDirectionalLight.transform.parent != null &&
+                    cachedDirectionalLight.GetComponentInParent<ImageTargetBehaviour>(true) != null)
+                {
+                    cachedDirectionalLight.transform.SetParent(null, true);
+                }
+                if (!cachedDirectionalLight.gameObject.activeSelf)
+                    cachedDirectionalLight.gameObject.SetActive(true);
+                return cachedDirectionalLight;
+            }
+        }
+        return null;
+    }
+
+    private void EnsureShadowCatcherPlane()
+    {
+        if (parentTargetTransform == null)
+            return;
+
+        Transform existing = parentTargetTransform.Find("ShadowPlane");
+        if (existing != null)
+        {
+            runtimeShadowPlane = existing.gameObject;
+            MeshRenderer existingMr = runtimeShadowPlane.GetComponent<MeshRenderer>();
+            if (existingMr != null)
+            {
+                existingMr.shadowCastingMode = ShadowCastingMode.Off;
+                existingMr.receiveShadows = true;
+            }
+            return;
+        }
+
+        Material catcherMat = shadowCatcherMaterial;
+        if (catcherMat == null)
+        {
+            Shader catcherShader = Shader.Find("Custom/ARShadowCatcher");
+            if (catcherShader != null)
+            {
+                catcherMat = new Material(catcherShader);
+                catcherMat.SetColor("_ShadowColor", new Color(0f, 0f, 0f, 0.20f));
+            }
+        }
+
+        if (catcherMat == null)
+            return;
+
+        GameObject planeGo = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        planeGo.name = "ShadowPlane";
+        planeGo.transform.SetParent(parentTargetTransform, false);
+        planeGo.transform.localPosition = new Vector3(0f, 0.0005f, 0f);
+        planeGo.transform.localRotation = Quaternion.identity;
+        planeGo.transform.localScale = new Vector3(0.06f, 1f, 0.06f);
+
+        Collider col = planeGo.GetComponent<Collider>();
+        if (col != null)
+            col.enabled = false;
+
+        MeshRenderer mr = planeGo.GetComponent<MeshRenderer>();
+        if (mr != null)
+        {
+            mr.sharedMaterial = catcherMat;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.receiveShadows = true;
+        }
+
+        runtimeShadowPlane = planeGo;
+    }
+
+    /// <summary>
+    /// Sinh mesh ống 3D bo tròn đầu mút cho nét thứ 3 (dấu trăng) của chữ 'ă',
+    /// tự động đo bounding box của stroke1 (bụng chữ) trong hệ tọa độ mặt thẻ để căn khít 100%.
+    /// </summary>
+    private MeshRenderer BuildProceduralBreveStroke3D()
+    {
+        MeshFilter mf1 = stroke1 != null ? stroke1.GetComponent<MeshFilter>() : null;
+        if (mf1 == null || mf1.sharedMesh == null || parentTargetTransform == null)
+            return null;
+
+        Vector3[] verts1 = mf1.sharedMesh.vertices;
+        if (verts1 == null || verts1.Length == 0)
+            return null;
+
+        Transform t1 = stroke1.transform;
+        float minX = float.MaxValue, maxX = float.MinValue;
+        float minY = float.MaxValue, maxY = float.MinValue;
+        float minZ = float.MaxValue, maxZ = float.MinValue;
+
+        for (int i = 0; i < verts1.Length; i++)
+        {
+            Vector3 pTarget = parentTargetTransform.InverseTransformPoint(t1.TransformPoint(verts1[i]));
+            if (pTarget.x < minX) minX = pTarget.x;
+            if (pTarget.x > maxX) maxX = pTarget.x;
+            if (pTarget.y < minY) minY = pTarget.y;
+            if (pTarget.y > maxY) maxY = pTarget.y;
+            if (pTarget.z < minZ) minZ = pTarget.z;
+            if (pTarget.z > maxZ) maxZ = pTarget.z;
+        }
+
+        float bellyWidth = Mathf.Max(0.02f, maxX - minX);
+        float bellyHeight = Mathf.Max(0.02f, maxZ - minZ);
+        float bellyCenterX = (minX + maxX) * 0.5f;
+        float bellyCenterY = Mathf.Max(0.006f, (minY + maxY) * 0.5f);
+        float tubeRadius = Mathf.Clamp((maxY - minY) * 0.48f, 0.0020f, 0.0042f);
+
+        // Tỉ lệ chuẩn dấu trăng tiểu học nằm ngay phía trên bụng chữ ă
+        float breveWidth = bellyWidth * 0.48f;
+        float breveBottomZ = maxZ + bellyHeight * 0.135f;
+        float breveDepthZ = bellyHeight * 0.125f;
+
+        const int curveSamples = 24;
+        Vector3[] centerlineInTarget = new Vector3[curveSamples];
+        for (int i = 0; i < curveSamples; i++)
+        {
+            float u = i / (float)(curveSamples - 1); // 0 (trái) -> 1 (phải)
+            float angle = Mathf.Lerp(Mathf.PI, Mathf.PI * 2f, u); // Nửa dưới đường tròn: võng xuống mềm mại
+            float x = bellyCenterX + Mathf.Cos(angle) * (breveWidth * 0.5f);
+            float z = breveBottomZ + (1f + Mathf.Sin(angle)) * breveDepthZ;
+            centerlineInTarget[i] = new Vector3(x, bellyCenterY, z);
+        }
+
+        GameObject breveGo = new GameObject("Stroke3_Breve3D");
+        breveGo.transform.SetParent(transform, false);
+        breveGo.transform.localPosition = Vector3.zero;
+        breveGo.transform.localRotation = Quaternion.identity;
+        breveGo.transform.localScale = Vector3.one;
+
+        // Chuyển các điểm đường tâm sang local space của breveGo để gắn gọn bên trong cùng hierarchy của model chữ
+        Vector3[] localCenterline = new Vector3[curveSamples];
+        float parentScale = Mathf.Max(0.001f, breveGo.transform.lossyScale.x);
+        for (int i = 0; i < curveSamples; i++)
+        {
+            Vector3 worldPt = parentTargetTransform.TransformPoint(centerlineInTarget[i]);
+            localCenterline[i] = breveGo.transform.InverseTransformPoint(worldPt);
+        }
+        float localRadius = tubeRadius / parentScale;
+
+        generatedBreveMesh = BuildRoundedTubeMesh(localCenterline, localRadius, radialSegments: 14, capRings: 4);
+
+        MeshFilter mf = breveGo.AddComponent<MeshFilter>();
+        mf.sharedMesh = generatedBreveMesh;
+
+        MeshRenderer mr = breveGo.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = stroke1.sharedMaterial;
+        mr.shadowCastingMode = ShadowCastingMode.On;
+        mr.receiveShadows = false;
+
+        return mr;
+    }
+
+    /// <summary>
+    /// Tạo mesh ống 3D tròn mượt có nắp cầu 2 đầu và UV.x chuẩn hóa [0..1] theo chiều dài đường cong
+    /// để tương thích tuyệt đối với shader Custom/StrokeReveal (cả màu nét lẫn bóng đổ ShadowCaster).
+    /// </summary>
+    public static Mesh BuildRoundedTubeMesh(Vector3[] points, float radius, int radialSegments = 14, int capRings = 4)
+    {
+        Mesh mesh = new Mesh { name = "ProceduralStroke3DTube" };
+        if (points == null || points.Length < 2)
+            return mesh;
+
+        int n = points.Length;
+        float[] cumLen = new float[n];
+        float totalLen = 0f;
+        for (int i = 1; i < n; i++)
+        {
+            totalLen += Vector3.Distance(points[i - 1], points[i]);
+            cumLen[i] = totalLen;
+        }
+        float totalWithCaps = Mathf.Max(1e-5f, totalLen + 2f * radius);
+
+        // Tính khung trực chuẩn song song (Parallel Transport Frame) chống xoắn ống
+        Vector3[] tangents = new Vector3[n];
+        Vector3[] normals = new Vector3[n];
+        Vector3[] binormals = new Vector3[n];
+
+        for (int i = 0; i < n; i++)
+        {
+            Vector3 dir;
+            if (i == 0) dir = points[1] - points[0];
+            else if (i == n - 1) dir = points[n - 1] - points[n - 2];
+            else dir = points[i + 1] - points[i - 1];
+
+            tangents[i] = dir.sqrMagnitude > 1e-10f ? dir.normalized : Vector3.right;
+        }
+
+        Vector3 upRef = Mathf.Abs(Vector3.Dot(tangents[0], Vector3.up)) < 0.92f ? Vector3.up : Vector3.forward;
+        normals[0] = Vector3.Cross(upRef, tangents[0]).normalized;
+        binormals[0] = Vector3.Cross(tangents[0], normals[0]).normalized;
+
+        for (int i = 1; i < n; i++)
+        {
+            Vector3 prevN = normals[i - 1];
+            Vector3 proj = prevN - tangents[i] * Vector3.Dot(prevN, tangents[i]);
+            normals[i] = proj.sqrMagnitude > 1e-8f ? proj.normalized : normals[i - 1];
+            binormals[i] = Vector3.Cross(tangents[i], normals[i]).normalized;
+        }
+
+        List<Vector3> verts = new List<Vector3>();
+        List<Vector3> norms = new List<Vector3>();
+        List<Vector2> uvs = new List<Vector2>();
+        List<int> tris = new List<int>();
+
+        int ringStride = radialSegments + 1;
+
+        void AddRing(Vector3 center, Vector3 tAxis, Vector3 nAxis, Vector3 bAxis, float ringRadius, float axialOffset, float normalAxialMix, float uvX)
+        {
+            for (int s = 0; s <= radialSegments; s++)
+            {
+                float frac = s / (float)radialSegments;
+                float phi = frac * Mathf.PI * 2f;
+                float cosP = Mathf.Cos(phi);
+                float sinP = Mathf.Sin(phi);
+
+                Vector3 radialDir = nAxis * cosP + bAxis * sinP;
+                Vector3 pos = center + tAxis * axialOffset + radialDir * ringRadius;
+                Vector3 nrm = (radialDir * Mathf.Sqrt(Mathf.Max(0f, 1f - normalAxialMix * normalAxialMix)) + tAxis * normalAxialMix).normalized;
+
+                verts.Add(pos);
+                norms.Add(nrm);
+                uvs.Add(new Vector2(Mathf.Clamp01(uvX), frac));
+            }
+        }
+
+        int totalRings = 0;
+
+        // 1. Nắp cầu đầu bắt đầu (Start Hemisphere Cap)
+        for (int c = capRings; c >= 1; c--)
+        {
+            float theta = (c / (float)capRings) * (Mathf.PI * 0.5f); // pi/2 -> >0
+            float rRing = Mathf.Cos(theta) * radius;
+            float axOff = -Mathf.Sin(theta) * radius;
+            float uvX = (radius + axOff) / totalWithCaps;
+            AddRing(points[0], tangents[0], normals[0], binormals[0], rRing, axOff, -Mathf.Sin(theta), uvX);
+            totalRings++;
+        }
+
+        // 2. Thân ống chính dọc theo đường tâm
+        for (int i = 0; i < n; i++)
+        {
+            float uvX = (radius + cumLen[i]) / totalWithCaps;
+            AddRing(points[i], tangents[i], normals[i], binormals[i], radius, 0f, 0f, uvX);
+            totalRings++;
+        }
+
+        // 3. Nắp cầu đầu kết thúc (End Hemisphere Cap)
+        for (int c = 1; c <= capRings; c++)
+        {
+            float theta = (c / (float)capRings) * (Mathf.PI * 0.5f);
+            float rRing = Mathf.Cos(theta) * radius;
+            float axOff = Mathf.Sin(theta) * radius;
+            float uvX = (radius + totalLen + axOff) / totalWithCaps;
+            AddRing(points[n - 1], tangents[n - 1], normals[n - 1], binormals[n - 1], rRing, axOff, Mathf.Sin(theta), uvX);
+            totalRings++;
+        }
+
+        // Nối lưới tam giác giữa các vòng liên tiếp
+        for (int r = 0; r < totalRings - 1; r++)
+        {
+            int rowA = r * ringStride;
+            int rowB = (r + 1) * ringStride;
+            for (int s = 0; s < radialSegments; s++)
+            {
+                int i0 = rowA + s;
+                int i1 = rowB + s;
+                int i2 = rowB + s + 1;
+                int i3 = rowA + s + 1;
+
+                tris.Add(i0);
+                tris.Add(i1);
+                tris.Add(i2);
+
+                tris.Add(i0);
+                tris.Add(i2);
+                tris.Add(i3);
+            }
+        }
+
+        mesh.SetVertices(verts);
+        mesh.SetNormals(norms);
+        mesh.SetUVs(0, uvs);
+        mesh.SetTriangles(tris, 0);
+        mesh.RecalculateBounds();
+        return mesh;
+    }
+
+    private void ResetStrokes()
+    {
+        EnsurePrepared();
+        StopAllCoroutines();
+        for (int i = 0; i < strokeMaterials.Count; i++)
+        {
+            if (strokeMaterials[i] != null)
+                strokeMaterials[i].SetFloat("_Progress", 0f);
+        }
+    }
+
     public void Play()
     {
-        Clear();
+        EnsurePrepared();
+        if (!gameObject.activeSelf)
+            gameObject.SetActive(true);
+
+        ResetStrokes();
+        activeLightOwner = this;
+
+        if (parentTargetTransform != null)
+        {
+            Light dirLight = ResolveDirectionalLight();
+            if (dirLight != null)
+                dirLight.transform.rotation = parentTargetTransform.rotation * Quaternion.Euler(cardLightEulerOffset);
+        }
+
+        OnAnimationStarted?.Invoke();
         StartCoroutine(RunAnimation());
     }
 
-    // Hàm dọn dẹp / ẩn nét vẽ
     public void Clear()
     {
-        StopAllCoroutines();
-        if (mat1 != null) mat1.SetFloat("_Progress", 0f);
-        if (mat2 != null) mat2.SetFloat("_Progress", 0f);
+        ResetStrokes();
+        if (activeLightOwner == this)
+            activeLightOwner = null;
+        OnAnimationCleared?.Invoke();
     }
 
-    IEnumerator RunAnimation()
+    private IEnumerator RunAnimation()
     {
-        // 1. Vẽ nét 1 (bụng chữ)
-        float t = 0f;
-        while (t < 1f)
+        for (int s = 0; s < strokeMaterials.Count; s++)
         {
-            t += Time.deltaTime / stroke1Duration;
-            if (mat1 != null) mat1.SetFloat("_Progress", Mathf.Clamp01(t));
-            yield return null;
+            Material mat = strokeMaterials[s];
+            float dur = strokeDurations[s];
+            float t = 0f;
+
+            while (t < 1f)
+            {
+                t += Time.deltaTime / dur;
+                if (mat != null)
+                    mat.SetFloat("_Progress", Mathf.Clamp01(t));
+                yield return null;
+            }
+
+            if (mat != null)
+                mat.SetFloat("_Progress", 1f);
+
+            if (s < strokeMaterials.Count - 1)
+                yield return new WaitForSeconds(pauseBetweenStrokes);
         }
 
-        // Nghỉ giữa 2 nét
-        yield return new WaitForSeconds(pauseBetweenStrokes);
-
-        // 2. Vẽ nét 2 (nét móc)
-        t = 0f;
-        while (t < 1f)
-        {
-            t += Time.deltaTime / stroke2Duration;
-            if (mat2 != null) mat2.SetFloat("_Progress", Mathf.Clamp01(t));
-            yield return null;
-        }
+        OnAnimationCompleted?.Invoke();
     }
 }

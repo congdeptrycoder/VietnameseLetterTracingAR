@@ -1,8 +1,13 @@
+using System;
 using System.Collections;
 using UnityEngine;
 
 public class StrokeAnimator : MonoBehaviour
 {
+    public event Action OnAnimationStarted;
+    public event Action OnAnimationCompleted;
+    public event Action OnAnimationCleared;
+
     [Header("Nhập đúng Width của ImageTarget (Inspector)")]
     public float targetWidth = 0.2f;
 
@@ -58,6 +63,10 @@ public class StrokeAnimator : MonoBehaviour
         }
     };
 
+    public Vector2[][] StrokesNormalized => strokes;
+    public float BoxWidthMeters => targetWidth * BOX_W;
+    public float BoxHeightMeters => targetWidth * BOX_H;
+
     float boxW => targetWidth * BOX_W;
     float boxH => targetWidth * BOX_H;
 
@@ -78,16 +87,18 @@ public class StrokeAnimator : MonoBehaviour
     {
         StopAllCoroutines();
         foreach (Transform c in transform) Destroy(c.gameObject);
+        OnAnimationStarted?.Invoke();
         StartCoroutine(Run());
     }
 
     public void Clear()
     {
-    StopAllCoroutines();
-    foreach (Transform c in transform)
-    {
-        Destroy(c.gameObject);
-    }
+        StopAllCoroutines();
+        foreach (Transform c in transform)
+        {
+            Destroy(c.gameObject);
+        }
+        OnAnimationCleared?.Invoke();
     }
 
     IEnumerator Run()
@@ -119,8 +130,12 @@ public class StrokeAnimator : MonoBehaviour
                 lr.SetPosition(i + 1, ToWorld(p));
                 yield return null;
             }
-            yield return new WaitForSeconds(pauseBetweenStrokes);
+
+            if (s < strokes.Length - 1)
+                yield return new WaitForSeconds(pauseBetweenStrokes);
         }
+
+        OnAnimationCompleted?.Invoke();
     }
 }
 

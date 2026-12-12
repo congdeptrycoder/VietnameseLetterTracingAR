@@ -9,7 +9,7 @@ Shader "Custom/StrokeReveal"
     {
         Tags { "RenderType"="Opaque" "Queue"="Geometry" }
 
-        // PASS 1: Giữ nguyên nét chữ màu ĐỎ TƯƠI như cũ
+        // PASS 1: Hiển thị nét chữ 3D màu đỏ tươi nổi khối mượt mà theo tiến độ _Progress
         Pass
         {
             CGPROGRAM
@@ -20,6 +20,7 @@ Shader "Custom/StrokeReveal"
             struct appdata
             {
                 float4 vertex : POSITION;
+                float3 normal : NORMAL;
                 float2 uv : TEXCOORD0;
             };
 
@@ -27,6 +28,7 @@ Shader "Custom/StrokeReveal"
             {
                 float4 vertex : SV_POSITION;
                 float2 uv : TEXCOORD0;
+                float3 worldNormal : TEXCOORD1;
             };
 
             fixed4 _Color;
@@ -37,18 +39,25 @@ Shader "Custom/StrokeReveal"
                 v2f o;
                 o.vertex = UnityObjectToClipPos(v.vertex);
                 o.uv = v.uv;
+                o.worldNormal = UnityObjectToWorldNormal(v.normal);
                 return o;
             }
 
             fixed4 frag (v2f i) : SV_Target
             {
                 clip(_Progress - i.uv.x);
-                return _Color;
+
+                float3 n = normalize(i.worldNormal);
+                float3 fakeLight = normalize(float3(0.25, 0.92, -0.30));
+                float ndotl = saturate(dot(n, fakeLight));
+                float shade = lerp(0.84, 1.05, ndotl);
+
+                return fixed4(saturate(_Color.rgb * shade), _Color.a);
             }
             ENDCG
         }
 
-        // PASS 2: Phát bóng riêng cho model chữ đổ xuống mặt thẻ/sàn bên dưới
+        // PASS 2: Phát bóng riêng cho model chữ 3D đổ xuống mặt thẻ/sàn bên dưới theo thời gian thực
         Pass
         {
             Name "ShadowCaster"
