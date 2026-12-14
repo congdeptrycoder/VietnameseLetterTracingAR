@@ -25,6 +25,14 @@ public class StrokeMeshAnimator : MonoBehaviour
     public MeshRenderer stroke1; // Nét 1 (bụng chữ)
     public MeshRenderer stroke2; // Nét 2 (nét móc)
     public MeshRenderer stroke3; // Nét 3 (dấu trăng chữ ă - tự sinh nếu để trống với chữ ă)
+    public List<MeshRenderer> extraStrokes = new List<MeshRenderer>();
+
+    [Header("Tự động nhận diện nét & Material cho model FBX")]
+    public bool autoCollectChildRenderers = true;
+    [Tooltip("Thứ tự tên object con trong FBX cần vẽ lần lượt (ví dụ: NurbsPath, NurbsPath.001, NurbsCurve)")]
+    public string[] strokeOrderNames;
+    public Material strokeRevealMaterial;
+    public Color strokeColor = new Color(1f, 0.1f, 0.12f, 1f);
 
     [Header("Thời gian vẽ từng nét (giây)")]
     public float stroke1Duration = 2.0f;
@@ -95,16 +103,21 @@ public class StrokeMeshAnimator : MonoBehaviour
         }
         string normId = (letterId ?? string.Empty).Trim().ToLowerInvariant();
 
+        // Thu thập danh sách nét theo thứ tự: ưu tiên gán tay, sau đó tự lấy từ FBX con theo strokeOrderNames
+        List<MeshRenderer> resolvedStrokes = CollectAndOrderStrokeRenderers();
+        bool builtProceduralA = false;
+
         // Chữ 'a' chưa có mesh FBX: dựng 2 nét ống 3D từ tọa độ nét của StrokeAnimator
-        if (normId == "a" && stroke1 == null)
+        if (normId == "a" && resolvedStrokes.Count == 0)
+        {
             BuildProceduralLetterFromStrokeAnimator();
+            builtProceduralA = true;
+            if (stroke1 != null) resolvedStrokes.Add(stroke1);
+            if (stroke2 != null) resolvedStrokes.Add(stroke2);
+        }
 
-        // Cấu hình đổ bóng cho stroke1 & stroke2
-        ConfigureStrokeRenderer(stroke1);
-        ConfigureStrokeRenderer(stroke2);
-
-        // Nâng nhẹ stroke2 lên 0.4mm theo trục pháp tuyến thẻ để triệt tiêu z-fighting tại điểm giao với bụng chữ
-        if (stroke1 != null && stroke2 != null && parentTargetTransform != null)
+        // Nâng nhẹ stroke2 lên 0.4mm chỉ với ống 3D phẳng dựng bằng code để tránh z-fighting
+        if (builtProceduralA && stroke1 != null && stroke2 != null && parentTargetTransform != null)
         {
             Vector3 worldOffset = parentTargetTransform.up * 0.0004f;
             stroke2.transform.position += worldOffset;
@@ -114,30 +127,129 @@ public class StrokeMeshAnimator : MonoBehaviour
         if ((normId == "aw" || normId == "ă") && autoBuildBreveForAW && stroke3 == null && stroke1 != null)
         {
             stroke3 = BuildProceduralBreveStroke3D();
+            if (stroke3 != null && !resolvedStrokes.Contains(stroke3))
+                resolvedStrokes.Add(stroke3);
         }
-        ConfigureStrokeRenderer(stroke3);
 
         // Đảm bảo mặt phẳng hứng bóng ARShadowCatcher tồn tại dưới chân model chữ
         EnsureShadowCatcherPlane();
 
-        // Thu thập danh sách Material riêng biệt cho từng nét
+        // Cấu hình Shader Custom/StrokeReveal + ShadowCasting + danh sách Material riêng biệt cho từng nét
         strokeMaterials.Clear();
         strokeDurations.Clear();
 
-        if (stroke1 != null)
+        for (int i = 0; i < resolvedStrokes.Count; i++)
         {
-            strokeMaterials.Add(stroke1.material);
-            strokeDurations.Add(Mathf.Max(0.15f, stroke1Duration));
+            MeshRenderer mr = resolvedStrokes[i];
+            if (mr == null)
+                continue;
+
+            EnsureStrokeRevealMaterial(mr);
+            ConfigureStrokeRenderer(mr);
+
+            Material instanceMat = mr.material;
+            instanceMat.SetColor("_Color", strokeColor);
+            instanceMat.SetFloat("_Progress", 0f);
+
+            strokeMaterials.Add(instanceMat);
+            strokeDurations.Add(GetStrokeDuration(i));
         }
-        if (stroke2 != null)
+    }
+
+    private List<MeshRenderer> CollectAndOrderStrokeRenderers()
+    {
+        List<MeshRenderer> result = new List<MeshRenderer>();
+
+        void AddUnique(MeshRenderer mr)
         {
-            strokeMaterials.Add(stroke2.material);
-            strokeDurations.Add(Mathf.Max(0.15f, stroke2Duration));
+            if (mr != null && !result.Contains(mr) && mr.gameObject.name != "ShadowPlane")
+                result.Add(mr);
         }
-        if (stroke3 != null)
+
+        AddUnique(stroke1);
+        AddUnique(stroke2);
+        AddUnique(stroke3);
+        if (extraStrokes != null)
         {
-            strokeMaterials.Add(stroke3.material);
-            strokeDurations.Add(Mathf.Max(0.15f, stroke3Duration));
+            for (int i = 0; i < extraStrokes.Count; i++)
+                AddUnique(extraStrokes[i]);
+        }
+
+        if (result.Count == 0 && autoCollectChildRenderers)
+        {
+            MeshRenderer[] childRenderers = GetComponentsInChildren<MeshRenderer>(true);
+            if (strokeOrderNames != null && strokeOrderNames.Length > 0)
+            {
+                for (int n = 0; n < strokeOrderNames.Length; n++)
+                {
+                    string expected = (strokeOrderNames[n] ?? string.Empty).Trim();
+                    if (string.IsNullOrEmpty(expected))
+                        continue;
+
+                    for (int c = 0; c < childRenderers.Length; c++)
+                    {
+                        MeshRenderer mr = childRenderers[c];
+                        if (mr != null &&
+                            mr.gameObject.name != "ShadowPlane" &&
+                            string.Equals(mr.gameObject.name, expected, StringComparison.OrdinalIgnoreCase))
+                        {
+                            AddUnique(mr);
+                        }
+                    }
+                }
+            }
+
+            for (int c = 0; c < childRenderers.Length; c++)
+                AddUnique(childRenderers[c]);
+
+            if (stroke1 == null && result.Count > 0) stroke1 = result[0];
+            if (stroke2 == null && result.Count > 1) stroke2 = result[1];
+            if (stroke3 == null && result.Count > 2) stroke3 = result[2];
+        }
+
+        return result;
+    }
+
+    private float GetStrokeDuration(int index)
+    {
+        switch (index)
+        {
+            case 0: return Mathf.Max(0.15f, stroke1Duration);
+            case 1: return Mathf.Max(0.15f, stroke2Duration);
+            default: return Mathf.Max(0.15f, stroke3Duration);
+        }
+    }
+
+    private void EnsureStrokeRevealMaterial(MeshRenderer mr)
+    {
+        if (mr == null)
+            return;
+
+        Material current = mr.sharedMaterial;
+        if (current != null && current.shader != null && current.shader.name == "Custom/StrokeReveal")
+            return;
+
+        Material template = strokeRevealMaterial;
+        if (template == null)
+            template = Resources.Load<Material>("Mat_StrokeReveal");
+
+        if (template != null)
+        {
+            mr.sharedMaterial = new Material(template);
+            return;
+        }
+
+        Shader revealShader = Shader.Find("Custom/StrokeReveal");
+        if (revealShader != null)
+        {
+            Material mat = new Material(revealShader);
+            mat.SetColor("_Color", strokeColor);
+            mat.SetFloat("_Progress", 0f);
+            mr.sharedMaterial = mat;
+        }
+        else
+        {
+            Debug.LogWarning($"[StrokeMeshAnimator] Không tìm thấy shader Custom/StrokeReveal cho '{mr.gameObject.name}'.");
         }
     }
 
@@ -264,6 +376,9 @@ public class StrokeMeshAnimator : MonoBehaviour
         }
 
         Material catcherMat = shadowCatcherMaterial;
+        if (catcherMat == null)
+            catcherMat = Resources.Load<Material>("Mat_ShadowCatcher");
+
         if (catcherMat == null)
         {
             Shader catcherShader = Shader.Find("Custom/ARShadowCatcher");

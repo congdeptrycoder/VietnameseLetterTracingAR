@@ -61,7 +61,7 @@ public class LetterGradingEvaluator : MonoBehaviour
             };
         }
 
-        string normalizedId = string.IsNullOrEmpty(letterId) ? "a" : letterId.Trim().ToLowerInvariant();
+        string normalizedId = NormalizeGradingLetterId(letterId);
         if (!TryLoadReferenceBinary(normalizedId, out LetterGradingCore.BinaryImage refBinary, out string loadError))
         {
             return new LetterGradingCore.GradeResult
@@ -138,7 +138,7 @@ public class LetterGradingEvaluator : MonoBehaviour
         overlayPreviewTexture = null;
         paperProcess = null;
 
-        string normalizedId = string.IsNullOrEmpty(letterId) ? "a" : letterId.Trim().ToLowerInvariant();
+        string normalizedId = NormalizeGradingLetterId(letterId);
         if (!TryLoadReferenceBinary(normalizedId, out LetterGradingCore.BinaryImage refBinary, out string loadError))
         {
             return new LetterGradingCore.GradeResult
@@ -205,6 +205,15 @@ public class LetterGradingEvaluator : MonoBehaviour
             (string.IsNullOrEmpty(result.SavedProofPath) ? "" : $" | Proof: {result.SavedProofPath}"));
 
         return result;
+    }
+
+    private static string NormalizeGradingLetterId(string letterId)
+    {
+        string norm = string.IsNullOrEmpty(letterId) ? "a" : letterId.Trim().ToLowerInvariant();
+        if (norm == "ă" || norm == "a2") return "aw";
+        if (norm == "â" || norm == "a3") return "aa";
+        if (norm == "ơ" || norm == "o3") return "ow";
+        return norm;
     }
 
     private bool TryLoadReferenceBinary(string letterId, out LetterGradingCore.BinaryImage refBinary, out string error)

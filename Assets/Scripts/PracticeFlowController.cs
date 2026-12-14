@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 using Vuforia;
@@ -61,6 +63,11 @@ public class PracticeFlowController : MonoBehaviour
     private bool hasScannedAnyLetter;
     private bool isResultPopupOpen;
 
+    private readonly List<StrokeMeshAnimator> registeredMeshAnimators = new List<StrokeMeshAnimator>();
+    private readonly Dictionary<string, StrokeMeshAnimator> meshAnimatorsByKey = new Dictionary<string, StrokeMeshAnimator>(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<StrokeMeshAnimator, (Action started, Action completed, Action cleared)> meshAnimatorHandlers =
+        new Dictionary<StrokeMeshAnimator, (Action, Action, Action)>();
+
     void Awake()
     {
         ApplyLandscapeOrientation();
@@ -95,36 +102,110 @@ public class PracticeFlowController : MonoBehaviour
 
     private void AutoResolve3DStrokeAnimators()
     {
-        if (strokeMeshAnimatorA != null && strokeMeshAnimatorAW != null)
-            return;
+        registeredMeshAnimators.Clear();
+        meshAnimatorsByKey.Clear();
+
+        void RegisterMeshAnimator(StrokeMeshAnimator anim)
+        {
+            if (anim == null)
+                return;
+
+            if (!registeredMeshAnimators.Contains(anim))
+                registeredMeshAnimators.Add(anim);
+
+            string id = ResolveAnimatorLetterId(anim);
+            if (!string.IsNullOrEmpty(id))
+            {
+                meshAnimatorsByKey[id] = anim;
+                string canonical = GetCanonicalLetterAlias(id);
+                if (!string.IsNullOrEmpty(canonical) && !meshAnimatorsByKey.ContainsKey(canonical))
+                    meshAnimatorsByKey[canonical] = anim;
+            }
+
+            if ((id == "a") && strokeMeshAnimatorA == null)
+                strokeMeshAnimatorA = anim;
+            else if ((id == "aw" || id == "ă" || id == "a2") && strokeMeshAnimatorAW == null)
+                strokeMeshAnimatorAW = anim;
+        }
+
+        RegisterMeshAnimator(strokeMeshAnimatorA);
+        RegisterMeshAnimator(strokeMeshAnimatorAW);
 
         StrokeMeshAnimator[] allMeshAnims = FindObjectsByType<StrokeMeshAnimator>(FindObjectsInactive.Include, FindObjectsSortMode.None);
         for (int i = 0; i < allMeshAnims.Length; i++)
         {
-            StrokeMeshAnimator anim = allMeshAnims[i];
-            if (anim == null) continue;
-
-            ImageTargetBehaviour parentTarget = anim.GetComponentInParent<ImageTargetBehaviour>(true);
-            string id = !string.IsNullOrWhiteSpace(anim.letterId)
-                ? anim.letterId.Trim().ToLowerInvariant()
-                : (parentTarget != null ? (parentTarget.TargetName ?? string.Empty).Trim().ToLowerInvariant() : string.Empty);
-
-            if (id == "a" && strokeMeshAnimatorA == null)
-                strokeMeshAnimatorA = anim;
-            else if ((id == "aw" || id == "ă") && strokeMeshAnimatorAW == null)
-                strokeMeshAnimatorAW = anim;
+            RegisterMeshAnimator(allMeshAnims[i]);
         }
+    }
+
+    private static string ResolveAnimatorLetterId(StrokeMeshAnimator anim)
+    {
+        if (anim == null)
+            return string.Empty;
+
+        if (!string.IsNullOrWhiteSpace(anim.letterId))
+            return anim.letterId.Trim().ToLowerInvariant();
+
+        ImageTargetBehaviour parentTarget = anim.GetComponentInParent<ImageTargetBehaviour>(true);
+        return parentTarget != null ? (parentTarget.TargetName ?? string.Empty).Trim().ToLowerInvariant() : string.Empty;
+    }
+
+    private static string GetCanonicalLetterAlias(string rawId)
+    {
+        string norm = (rawId ?? string.Empty).Trim().ToLowerInvariant();
+        switch (norm)
+        {
+            case "a2":
+            case "ă":
+                return "aw";
+            case "a3":
+            case "â":
+                return "aa";
+            case "o3":
+            case "ơ":
+                return "ow";
+            default:
+                return norm;
+        }
+    }
+
+    private StrokeMeshAnimator FindMeshAnimatorForLetter(string letterId)
+    {
+        string norm = (letterId ?? string.Empty).Trim().ToLowerInvariant();
+        if (string.IsNullOrEmpty(norm))
+            norm = "a";
+
+        if (meshAnimatorsByKey.TryGetValue(norm, out StrokeMeshAnimator exact) && exact != null)
+            return exact;
+
+        string canonical = GetCanonicalLetterAlias(norm);
+        if (meshAnimatorsByKey.TryGetValue(canonical, out StrokeMeshAnimator aliased) && aliased != null)
+            return aliased;
+
+        if (canonical == "a") return strokeMeshAnimatorA;
+        if (canonical == "aw") return strokeMeshAnimatorAW;
+        return null;
     }
 
     void OnEnable()
     {
         AutoResolve3DStrokeAnimators();
 
-        if (strokeMeshAnimatorA != null)
+        for (int i = 0; i < registeredMeshAnimators.Count; i++)
         {
-            strokeMeshAnimatorA.OnAnimationStarted += HandleLetterAStarted;
-            strokeMeshAnimatorA.OnAnimationCompleted += HandleLetterACompleted;
-            strokeMeshAnimatorA.OnAnimationCleared += HandleLetterACleared;
+            StrokeMeshAnimator anim = registeredMeshAnimators[i];
+            if (anim == null || meshAnimatorHandlers.ContainsKey(anim))
+                continue;
+
+            string letterKey = ResolveAnimatorLetterId(anim);
+            Action onStart = () => HandleAnimationStarted(letterKey);
+            Action onDone = () => HandleAnimationCompleted(letterKey);
+            Action onClr = () => HandleAnimationCleared(letterKey);
+
+            anim.OnAnimationStarted += onStart;
+            anim.OnAnimationCompleted += onDone;
+            anim.OnAnimationCleared += onClr;
+            meshAnimatorHandlers[anim] = (onStart, onDone, onClr);
         }
 
         if (strokeAnimatorA != null)
@@ -132,13 +213,6 @@ public class PracticeFlowController : MonoBehaviour
             strokeAnimatorA.OnAnimationStarted += HandleLetterAStarted;
             strokeAnimatorA.OnAnimationCompleted += HandleLetterACompleted;
             strokeAnimatorA.OnAnimationCleared += HandleLetterACleared;
-        }
-
-        if (strokeMeshAnimatorAW != null)
-        {
-            strokeMeshAnimatorAW.OnAnimationStarted += HandleLetterAWStarted;
-            strokeMeshAnimatorAW.OnAnimationCompleted += HandleLetterAWCompleted;
-            strokeMeshAnimatorAW.OnAnimationCleared += HandleLetterAWCleared;
         }
 
         if (strokeAnimatorAWLegacy != null)
@@ -151,25 +225,23 @@ public class PracticeFlowController : MonoBehaviour
 
     void OnDisable()
     {
-        if (strokeMeshAnimatorA != null)
+        foreach (var kvp in meshAnimatorHandlers)
         {
-            strokeMeshAnimatorA.OnAnimationStarted -= HandleLetterAStarted;
-            strokeMeshAnimatorA.OnAnimationCompleted -= HandleLetterACompleted;
-            strokeMeshAnimatorA.OnAnimationCleared -= HandleLetterACleared;
+            StrokeMeshAnimator anim = kvp.Key;
+            if (anim == null)
+                continue;
+
+            anim.OnAnimationStarted -= kvp.Value.started;
+            anim.OnAnimationCompleted -= kvp.Value.completed;
+            anim.OnAnimationCleared -= kvp.Value.cleared;
         }
+        meshAnimatorHandlers.Clear();
 
         if (strokeAnimatorA != null)
         {
             strokeAnimatorA.OnAnimationStarted -= HandleLetterAStarted;
             strokeAnimatorA.OnAnimationCompleted -= HandleLetterACompleted;
             strokeAnimatorA.OnAnimationCleared -= HandleLetterACleared;
-        }
-
-        if (strokeMeshAnimatorAW != null)
-        {
-            strokeMeshAnimatorAW.OnAnimationStarted -= HandleLetterAWStarted;
-            strokeMeshAnimatorAW.OnAnimationCompleted -= HandleLetterAWCompleted;
-            strokeMeshAnimatorAW.OnAnimationCleared -= HandleLetterAWCleared;
         }
 
         if (strokeAnimatorAWLegacy != null)
@@ -368,24 +440,37 @@ public class PracticeFlowController : MonoBehaviour
             return;
 
         string id = string.IsNullOrEmpty(CurrentLetterId) ? "a" : CurrentLetterId.Trim().ToLowerInvariant();
+        StrokeMeshAnimator targetAnim = FindMeshAnimatorForLetter(id);
+        if (targetAnim != null)
+        {
+            for (int i = 0; i < registeredMeshAnimators.Count; i++)
+            {
+                if (registeredMeshAnimators[i] != null && registeredMeshAnimators[i] != targetAnim)
+                    registeredMeshAnimators[i].Clear();
+            }
+            targetAnim.Play();
+            return;
+        }
+
         if (id == "a")
         {
-            if (strokeMeshAnimatorA != null)
-                strokeMeshAnimatorA.Play();
-            else if (strokeAnimatorA != null && strokeAnimatorA.gameObject.activeInHierarchy)
+            if (strokeAnimatorA != null && strokeAnimatorA.gameObject.activeInHierarchy)
                 strokeAnimatorA.Play();
         }
-        else if (id == "aw" || id == "ă")
+        else if (id == "aw" || id == "ă" || id == "a2")
         {
-            if (strokeMeshAnimatorAW != null)
-                strokeMeshAnimatorAW.Play();
-            else if (strokeAnimatorAWLegacy != null && strokeAnimatorAWLegacy.gameObject.activeInHierarchy)
+            if (strokeAnimatorAWLegacy != null && strokeAnimatorAWLegacy.gameObject.activeInHierarchy)
                 strokeAnimatorAWLegacy.Play();
         }
     }
 
     private void ClearAllLetterAnimations()
     {
+        for (int i = 0; i < registeredMeshAnimators.Count; i++)
+        {
+            if (registeredMeshAnimators[i] != null)
+                registeredMeshAnimators[i].Clear();
+        }
         if (strokeMeshAnimatorA != null) strokeMeshAnimatorA.Clear();
         if (strokeMeshAnimatorAW != null) strokeMeshAnimatorAW.Clear();
         if (strokeAnimatorA != null) strokeAnimatorA.Clear();

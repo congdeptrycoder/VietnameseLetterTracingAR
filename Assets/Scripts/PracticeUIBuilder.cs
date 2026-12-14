@@ -169,8 +169,8 @@ public class PracticeUIBuilder : MonoBehaviour
     public void SetActiveLetterForScreens(string letterId)
     {
         string norm = string.IsNullOrEmpty(letterId) ? "a" : letterId.Trim().ToLowerInvariant();
-        bool isAW = (norm == "aw" || norm == "ă");
-        string displayUpper = isAW ? "CHỮ Ă" : "CHỮ A";
+        bool isAW = (norm == "aw" || norm == "ă" || norm == "a2");
+        string displayUpper = FormatLetterShort(norm).ToUpperInvariant();
 
         // Cập nhật màn hình chọn chế độ (Màn 4)
         if (ChoiceSubtitleText != null)
@@ -1042,10 +1042,17 @@ public class PracticeUIBuilder : MonoBehaviour
         switch (letterId.Trim().ToLowerInvariant())
         {
             case "a": return "chữ a";
+            case "a2":
             case "aw":
             case "ă": return "chữ ă";
+            case "a3":
             case "aa":
             case "â": return "chữ â";
+            case "o3":
+            case "ow":
+            case "ơ": return "chữ ơ";
+            case "b": return "chữ b";
+            case "c": return "chữ c";
             default: return $"chữ {letterId}";
         }
     }
