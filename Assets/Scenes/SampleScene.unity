@@ -267,7 +267,7 @@ GameObject:
   - component: {fileID: 285436456}
   - component: {fileID: 285436455}
   - component: {fileID: 285436454}
-  - component: {fileID: 285436453}
+  - component: {fileID: 285436457}
   m_Layer: 0
   m_Name: ImageTarget_a3
   m_TagString: Untagged
@@ -275,25 +275,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &285436453
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 285436452}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1778676317, guid: 8a9a760f95896c34689febc965510927, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Vuforia.Unity.Engine.dll::Vuforia.ImageTargetPreview
-  mObserverBehaviour: {fileID: 285436455}
-  mHiddenRoot: {fileID: 0}
-  mTargetName: a3
-  mDatasetName: Vuforia/letter_marker.xml
-  mCastedBehaviour: {fileID: 285436455}
-  mMeshFilter: {fileID: 0}
-  mMeshRenderer: {fileID: 0}
 --- !u!114 &285436454
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -306,7 +287,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 886328de6a5c14cbb85854fdf1a5085b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: VuforiaScripts::DefaultObserverEventHandler
-  StatusFilter: 1
+  StatusFilter: 0
   UsePoseSmoothing: 0
   AnimationCurve:
     serializedVersion: 2
@@ -436,7 +417,7 @@ MonoBehaviour:
   mMotionHint: 1
   mTrackingOptimization: 0
   mTrackingOptimizationNeedsUpgrade: 0
-  mPreview: {fileID: 285436453}
+  mPreview: {fileID: 285436457}
 --- !u!4 &285436456
 Transform:
   m_ObjectHideFlags: 0
@@ -453,6 +434,25 @@ Transform:
   - {fileID: 1272032759}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &285436457
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 285436452}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 1778676317, guid: 8a9a760f95896c34689febc965510927, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Vuforia.Unity.Engine.dll::Vuforia.ImageTargetPreview
+  mObserverBehaviour: {fileID: 285436455}
+  mHiddenRoot: {fileID: 0}
+  mTargetName: a3
+  mDatasetName: Vuforia/letter_marker.xml
+  mCastedBehaviour: {fileID: 285436455}
+  mMeshFilter: {fileID: 0}
+  mMeshRenderer: {fileID: 0}
 --- !u!1 &322255568
 GameObject:
   m_ObjectHideFlags: 0
@@ -905,7 +905,7 @@ GameObject:
   - component: {fileID: 1219350995}
   - component: {fileID: 1219350994}
   - component: {fileID: 1219350993}
-  - component: {fileID: 1219350992}
+  - component: {fileID: 1219350996}
   m_Layer: 0
   m_Name: ImageTarget_c
   m_TagString: Untagged
@@ -913,25 +913,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1219350992
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1219350991}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1778676317, guid: 8a9a760f95896c34689febc965510927, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Vuforia.Unity.Engine.dll::Vuforia.ImageTargetPreview
-  mObserverBehaviour: {fileID: 1219350994}
-  mHiddenRoot: {fileID: 0}
-  mTargetName: c
-  mDatasetName: Vuforia/letter_marker.xml
-  mCastedBehaviour: {fileID: 1219350994}
-  mMeshFilter: {fileID: 0}
-  mMeshRenderer: {fileID: 0}
 --- !u!114 &1219350993
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -944,7 +925,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 886328de6a5c14cbb85854fdf1a5085b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: VuforiaScripts::DefaultObserverEventHandler
-  StatusFilter: 1
+  StatusFilter: 0
   UsePoseSmoothing: 0
   AnimationCurve:
     serializedVersion: 2
@@ -1074,7 +1055,7 @@ MonoBehaviour:
   mMotionHint: 1
   mTrackingOptimization: 0
   mTrackingOptimizationNeedsUpgrade: 0
-  mPreview: {fileID: 1219350992}
+  mPreview: {fileID: 1219350996}
 --- !u!4 &1219350995
 Transform:
   m_ObjectHideFlags: 0
@@ -1091,6 +1072,25 @@ Transform:
   - {fileID: 2134803363}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1219350996
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1219350991}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 1778676317, guid: 8a9a760f95896c34689febc965510927, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Vuforia.Unity.Engine.dll::Vuforia.ImageTargetPreview
+  mObserverBehaviour: {fileID: 1219350994}
+  mHiddenRoot: {fileID: 0}
+  mTargetName: c
+  mDatasetName: Vuforia/letter_marker.xml
+  mCastedBehaviour: {fileID: 1219350994}
+  mMeshFilter: {fileID: 0}
+  mMeshRenderer: {fileID: 0}
 --- !u!1 &1248927015
 GameObject:
   m_ObjectHideFlags: 0
@@ -1612,7 +1612,7 @@ GameObject:
   - component: {fileID: 1625131189}
   - component: {fileID: 1625131188}
   - component: {fileID: 1625131187}
-  - component: {fileID: 1625131186}
+  - component: {fileID: 1625131190}
   m_Layer: 0
   m_Name: ImageTarget_b
   m_TagString: Untagged
@@ -1620,25 +1620,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1625131186
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1625131185}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1778676317, guid: 8a9a760f95896c34689febc965510927, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Vuforia.Unity.Engine.dll::Vuforia.ImageTargetPreview
-  mObserverBehaviour: {fileID: 1625131188}
-  mHiddenRoot: {fileID: 0}
-  mTargetName: b
-  mDatasetName: Vuforia/letter_marker.xml
-  mCastedBehaviour: {fileID: 1625131188}
-  mMeshFilter: {fileID: 0}
-  mMeshRenderer: {fileID: 0}
 --- !u!114 &1625131187
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1651,7 +1632,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 886328de6a5c14cbb85854fdf1a5085b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: VuforiaScripts::DefaultObserverEventHandler
-  StatusFilter: 1
+  StatusFilter: 0
   UsePoseSmoothing: 0
   AnimationCurve:
     serializedVersion: 2
@@ -1781,7 +1762,7 @@ MonoBehaviour:
   mMotionHint: 1
   mTrackingOptimization: 0
   mTrackingOptimizationNeedsUpgrade: 0
-  mPreview: {fileID: 1625131186}
+  mPreview: {fileID: 1625131190}
 --- !u!4 &1625131189
 Transform:
   m_ObjectHideFlags: 0
@@ -1798,6 +1779,25 @@ Transform:
   - {fileID: 322255569}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1625131190
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1625131185}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 1778676317, guid: 8a9a760f95896c34689febc965510927, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Vuforia.Unity.Engine.dll::Vuforia.ImageTargetPreview
+  mObserverBehaviour: {fileID: 1625131188}
+  mHiddenRoot: {fileID: 0}
+  mTargetName: b
+  mDatasetName: Vuforia/letter_marker.xml
+  mCastedBehaviour: {fileID: 1625131188}
+  mMeshFilter: {fileID: 0}
+  mMeshRenderer: {fileID: 0}
 --- !u!1 &1665173030
 GameObject:
   m_ObjectHideFlags: 0
@@ -2198,7 +2198,7 @@ GameObject:
   - component: {fileID: 1904783201}
   - component: {fileID: 1904783200}
   - component: {fileID: 1904783199}
-  - component: {fileID: 1904783198}
+  - component: {fileID: 1904783202}
   m_Layer: 0
   m_Name: ImageTarget_o3
   m_TagString: Untagged
@@ -2206,25 +2206,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1904783198
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1904783197}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1778676317, guid: 8a9a760f95896c34689febc965510927, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Vuforia.Unity.Engine.dll::Vuforia.ImageTargetPreview
-  mObserverBehaviour: {fileID: 1904783200}
-  mHiddenRoot: {fileID: 0}
-  mTargetName: o3
-  mDatasetName: Vuforia/letter_marker.xml
-  mCastedBehaviour: {fileID: 1904783200}
-  mMeshFilter: {fileID: 0}
-  mMeshRenderer: {fileID: 0}
 --- !u!114 &1904783199
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2237,7 +2218,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 886328de6a5c14cbb85854fdf1a5085b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: VuforiaScripts::DefaultObserverEventHandler
-  StatusFilter: 1
+  StatusFilter: 0
   UsePoseSmoothing: 0
   AnimationCurve:
     serializedVersion: 2
@@ -2367,7 +2348,7 @@ MonoBehaviour:
   mMotionHint: 1
   mTrackingOptimization: 0
   mTrackingOptimizationNeedsUpgrade: 0
-  mPreview: {fileID: 1904783198}
+  mPreview: {fileID: 1904783202}
 --- !u!4 &1904783201
 Transform:
   m_ObjectHideFlags: 0
@@ -2384,6 +2365,25 @@ Transform:
   - {fileID: 1665173031}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1904783202
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1904783197}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 1778676317, guid: 8a9a760f95896c34689febc965510927, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Vuforia.Unity.Engine.dll::Vuforia.ImageTargetPreview
+  mObserverBehaviour: {fileID: 1904783200}
+  mHiddenRoot: {fileID: 0}
+  mTargetName: o3
+  mDatasetName: Vuforia/letter_marker.xml
+  mCastedBehaviour: {fileID: 1904783200}
+  mMeshFilter: {fileID: 0}
+  mMeshRenderer: {fileID: 0}
 --- !u!1 &2046538435
 GameObject:
   m_ObjectHideFlags: 0
@@ -2395,7 +2395,7 @@ GameObject:
   - component: {fileID: 2046538439}
   - component: {fileID: 2046538438}
   - component: {fileID: 2046538437}
-  - component: {fileID: 2046538436}
+  - component: {fileID: 2046538440}
   m_Layer: 0
   m_Name: ImageTarget_a2
   m_TagString: Untagged
@@ -2403,25 +2403,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &2046538436
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2046538435}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1778676317, guid: 8a9a760f95896c34689febc965510927, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Vuforia.Unity.Engine.dll::Vuforia.ImageTargetPreview
-  mObserverBehaviour: {fileID: 2046538438}
-  mHiddenRoot: {fileID: 0}
-  mTargetName: a2
-  mDatasetName: Vuforia/letter_marker.xml
-  mCastedBehaviour: {fileID: 2046538438}
-  mMeshFilter: {fileID: 0}
-  mMeshRenderer: {fileID: 0}
 --- !u!114 &2046538437
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2434,7 +2415,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 886328de6a5c14cbb85854fdf1a5085b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: VuforiaScripts::DefaultObserverEventHandler
-  StatusFilter: 1
+  StatusFilter: 0
   UsePoseSmoothing: 0
   AnimationCurve:
     serializedVersion: 2
@@ -2564,7 +2545,7 @@ MonoBehaviour:
   mMotionHint: 1
   mTrackingOptimization: 0
   mTrackingOptimizationNeedsUpgrade: 0
-  mPreview: {fileID: 2046538436}
+  mPreview: {fileID: 2046538440}
 --- !u!4 &2046538439
 Transform:
   m_ObjectHideFlags: 0
@@ -2581,6 +2562,25 @@ Transform:
   - {fileID: 596747431}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2046538440
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2046538435}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 1778676317, guid: 8a9a760f95896c34689febc965510927, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Vuforia.Unity.Engine.dll::Vuforia.ImageTargetPreview
+  mObserverBehaviour: {fileID: 2046538438}
+  mHiddenRoot: {fileID: 0}
+  mTargetName: a2
+  mDatasetName: Vuforia/letter_marker.xml
+  mCastedBehaviour: {fileID: 2046538438}
+  mMeshFilter: {fileID: 0}
+  mMeshRenderer: {fileID: 0}
 --- !u!1001 &2069244547
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -5512,11 +5512,11 @@ MonoBehaviour:
   extraStrokes: []
   autoCollectChildRenderers: 1
   strokeOrderNames:
-  - BézierCurve
-  - BézierCurve.001
+  - "B\xE9zierCurve"
+  - "B\xE9zierCurve.001"
   strokeRevealMaterial: {fileID: 2100000, guid: a1b2c3d4e5f64789901234567890abcd, type: 2}
   strokeColor: {r: 1, g: 0.1, b: 0.12, a: 1}
-  stroke1Duration: 2.0
+  stroke1Duration: 2
   pauseBetweenStrokes: 0.3
   stroke2Duration: 0.85
   stroke3Duration: 0.65
@@ -5542,10 +5542,10 @@ MonoBehaviour:
   extraStrokes: []
   autoCollectChildRenderers: 1
   strokeOrderNames:
-  - BézierCurve
+  - "B\xE9zierCurve"
   strokeRevealMaterial: {fileID: 2100000, guid: a1b2c3d4e5f64789901234567890abcd, type: 2}
   strokeColor: {r: 1, g: 0.1, b: 0.12, a: 1}
-  stroke1Duration: 2.0
+  stroke1Duration: 2
   pauseBetweenStrokes: 0.3
   stroke2Duration: 0.85
   stroke3Duration: 0.65
@@ -5571,7 +5571,7 @@ MonoBehaviour:
   extraStrokes: []
   autoCollectChildRenderers: 1
   strokeOrderNames:
-  - BézierCurve
+  - "B\xE9zierCurve"
   strokeRevealMaterial: {fileID: 2100000, guid: a1b2c3d4e5f64789901234567890abcd, type: 2}
   strokeColor: {r: 1, g: 0.1, b: 0.12, a: 1}
   stroke1Duration: 1.8
@@ -5600,8 +5600,8 @@ MonoBehaviour:
   extraStrokes: []
   autoCollectChildRenderers: 1
   strokeOrderNames:
-  - BézierCurve
-  - BézierCurve.001
+  - "B\xE9zierCurve"
+  - "B\xE9zierCurve.001"
   strokeRevealMaterial: {fileID: 2100000, guid: a1b2c3d4e5f64789901234567890abcd, type: 2}
   strokeColor: {r: 1, g: 0.1, b: 0.12, a: 1}
   stroke1Duration: 1.6

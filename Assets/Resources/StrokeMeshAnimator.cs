@@ -42,9 +42,11 @@ public class StrokeMeshAnimator : MonoBehaviour
 
     [Header("Cấu hình đổ bóng AR xuống mặt thẻ")]
     public Material shadowCatcherMaterial;
-    public Vector3 cardLightEulerOffset = new Vector3(72f, -25f, 0f);
+    public Vector3 cardLightEulerOffset = new Vector3(75f, -25f, 0f);
 
     private readonly List<Material> strokeMaterials = new List<Material>();
+    private readonly List<Material> shadowMaterials = new List<Material>();
+    private readonly List<MeshRenderer> shadowRenderers = new List<MeshRenderer>();
     private readonly List<float> strokeDurations = new List<float>();
     private Mesh generatedBreveMesh;
     private Transform parentTargetTransform;
@@ -72,6 +74,8 @@ public class StrokeMeshAnimator : MonoBehaviour
                 dirLight.transform.rotation = parentTargetTransform.rotation * Quaternion.Euler(cardLightEulerOffset);
             }
         }
+
+        UpdateProjectedShadowTransforms();
     }
 
     void OnDestroy()
@@ -136,6 +140,8 @@ public class StrokeMeshAnimator : MonoBehaviour
 
         // Cấu hình Shader Custom/StrokeReveal + ShadowCasting + danh sách Material riêng biệt cho từng nét
         strokeMaterials.Clear();
+        shadowMaterials.Clear();
+        shadowRenderers.Clear();
         strokeDurations.Clear();
 
         for (int i = 0; i < resolvedStrokes.Count; i++)
@@ -152,8 +158,11 @@ public class StrokeMeshAnimator : MonoBehaviour
             instanceMat.SetFloat("_Progress", 0f);
 
             strokeMaterials.Add(instanceMat);
+            shadowMaterials.Add(CreateProjectedShadowMaterial(mr));
             strokeDurations.Add(GetStrokeDuration(i));
         }
+
+        UpdateProjectedShadowTransforms();
     }
 
     private List<MeshRenderer> CollectAndOrderStrokeRenderers()
@@ -162,7 +171,7 @@ public class StrokeMeshAnimator : MonoBehaviour
 
         void AddUnique(MeshRenderer mr)
         {
-            if (mr != null && !result.Contains(mr) && mr.gameObject.name != "ShadowPlane")
+            if (mr != null && !result.Contains(mr) && mr.gameObject.name != "ShadowPlane" && !mr.gameObject.name.EndsWith("_Shadow"))
                 result.Add(mr);
         }
 
@@ -191,6 +200,7 @@ public class StrokeMeshAnimator : MonoBehaviour
                         MeshRenderer mr = childRenderers[c];
                         if (mr != null &&
                             mr.gameObject.name != "ShadowPlane" &&
+                            !mr.gameObject.name.EndsWith("_Shadow") &&
                             string.Equals(mr.gameObject.name, expected, StringComparison.OrdinalIgnoreCase))
                         {
                             AddUnique(mr);
@@ -314,9 +324,9 @@ public class StrokeMeshAnimator : MonoBehaviour
         QualitySettings.shadowResolution = ShadowResolution.High;
         QualitySettings.shadowProjection = ShadowProjection.StableFit;
         QualitySettings.shadowCascades = 1;
-        if (QualitySettings.shadowDistance > 6f || QualitySettings.shadowDistance < 1f)
+        if (QualitySettings.shadowDistance > 1.2f || QualitySettings.shadowDistance < 0.6f)
         {
-            QualitySettings.shadowDistance = 4.5f;
+            QualitySettings.shadowDistance = 1.0f;
         }
 
         Light dirLight = ResolveDirectionalLight();
@@ -324,8 +334,8 @@ public class StrokeMeshAnimator : MonoBehaviour
         {
             dirLight.shadows = LightShadows.Soft;
             dirLight.shadowStrength = 1f;
-            dirLight.shadowBias = 0.005f;
-            dirLight.shadowNormalBias = 0.05f;
+            dirLight.shadowBias = 0.002f;
+            dirLight.shadowNormalBias = 0.002f;
             dirLight.shadowNearPlane = 0.1f;
             if (dirLight.intensity < 1.5f)
                 dirLight.intensity = 2.0f;
@@ -362,56 +372,76 @@ public class StrokeMeshAnimator : MonoBehaviour
         if (parentTargetTransform == null)
             return;
 
+        // Tắt ShadowPlane để tránh màng đen trên nền AR; bóng nét chữ được vẽ trực tiếp bằng Custom/StrokeShadow
         Transform existing = parentTargetTransform.Find("ShadowPlane");
         if (existing != null)
         {
-            runtimeShadowPlane = existing.gameObject;
-            MeshRenderer existingMr = runtimeShadowPlane.GetComponent<MeshRenderer>();
-            if (existingMr != null)
-            {
-                existingMr.shadowCastingMode = ShadowCastingMode.Off;
-                existingMr.receiveShadows = true;
-            }
-            return;
+            existing.gameObject.SetActive(false);
         }
+    }
 
-        Material catcherMat = shadowCatcherMaterial;
-        if (catcherMat == null)
-            catcherMat = Resources.Load<Material>("Mat_ShadowCatcher");
+    private Material CreateProjectedShadowMaterial(MeshRenderer sourceRenderer)
+    {
+        if (sourceRenderer == null)
+            return null;
 
-        if (catcherMat == null)
+        MeshFilter sourceMf = sourceRenderer.GetComponent<MeshFilter>();
+        if (sourceMf == null || sourceMf.sharedMesh == null)
+            return null;
+
+        Shader shadowShader = Shader.Find("Custom/StrokeShadow");
+        if (shadowShader == null)
+            return null;
+
+        Transform existing = sourceRenderer.transform.Find(sourceRenderer.gameObject.name + "_Shadow");
+        GameObject shadowGo = existing != null ? existing.gameObject : new GameObject(sourceRenderer.gameObject.name + "_Shadow");
+        if (existing == null)
         {
-            Shader catcherShader = Shader.Find("Custom/ARShadowCatcher");
-            if (catcherShader != null)
-            {
-                catcherMat = new Material(catcherShader);
-                catcherMat.SetColor("_ShadowColor", new Color(0f, 0f, 0f, 0.20f));
-            }
+            shadowGo.transform.SetParent(sourceRenderer.transform, false);
+            shadowGo.transform.localPosition = Vector3.zero;
+            shadowGo.transform.localRotation = Quaternion.identity;
+            shadowGo.transform.localScale = Vector3.one;
         }
 
-        if (catcherMat == null)
+        MeshFilter shadowMf = shadowGo.GetComponent<MeshFilter>();
+        if (shadowMf == null)
+            shadowMf = shadowGo.AddComponent<MeshFilter>();
+        shadowMf.sharedMesh = sourceMf.sharedMesh;
+
+        MeshRenderer shadowMr = shadowGo.GetComponent<MeshRenderer>();
+        if (shadowMr == null)
+            shadowMr = shadowGo.AddComponent<MeshRenderer>();
+        shadowMr.shadowCastingMode = ShadowCastingMode.Off;
+        shadowMr.receiveShadows = false;
+
+        Material shadowMat = new Material(shadowShader);
+        shadowMat.SetColor("_Color", new Color(0f, 0f, 0f, 0.28f));
+        shadowMat.SetFloat("_Progress", 0f);
+        shadowMr.sharedMaterial = shadowMat;
+        shadowMr.enabled = false;
+        shadowRenderers.Add(shadowMr);
+        return shadowMat;
+    }
+
+    private void UpdateProjectedShadowTransforms()
+    {
+        if (parentTargetTransform == null || shadowMaterials.Count == 0)
             return;
 
-        GameObject planeGo = GameObject.CreatePrimitive(PrimitiveType.Plane);
-        planeGo.name = "ShadowPlane";
-        planeGo.transform.SetParent(parentTargetTransform, false);
-        planeGo.transform.localPosition = new Vector3(0f, 0.0005f, 0f);
-        planeGo.transform.localRotation = Quaternion.identity;
-        planeGo.transform.localScale = new Vector3(0.06f, 1f, 0.06f);
+        Vector4 origin = parentTargetTransform.position;
+        Vector4 up = parentTargetTransform.up;
+        Vector3 offset = parentTargetTransform.right * -0.0045f + parentTargetTransform.forward * 0.002f;
+        Vector4 offsetVec = new Vector4(offset.x, offset.y, offset.z, 0f);
 
-        Collider col = planeGo.GetComponent<Collider>();
-        if (col != null)
-            col.enabled = false;
-
-        MeshRenderer mr = planeGo.GetComponent<MeshRenderer>();
-        if (mr != null)
+        for (int i = 0; i < shadowMaterials.Count; i++)
         {
-            mr.sharedMaterial = catcherMat;
-            mr.shadowCastingMode = ShadowCastingMode.Off;
-            mr.receiveShadows = true;
+            Material sm = shadowMaterials[i];
+            if (sm == null)
+                continue;
+            sm.SetVector("_CardOrigin", origin);
+            sm.SetVector("_CardUp", up);
+            sm.SetVector("_ShadowOffset", offsetVec);
         }
-
-        runtimeShadowPlane = planeGo;
     }
 
     /// <summary>
@@ -638,6 +668,13 @@ public class StrokeMeshAnimator : MonoBehaviour
         {
             if (strokeMaterials[i] != null)
                 strokeMaterials[i].SetFloat("_Progress", 0f);
+            if (i < shadowMaterials.Count && shadowMaterials[i] != null)
+                shadowMaterials[i].SetFloat("_Progress", 0f);
+        }
+        for (int i = 0; i < shadowRenderers.Count; i++)
+        {
+            if (shadowRenderers[i] != null)
+                shadowRenderers[i].enabled = false;
         }
     }
 
@@ -648,6 +685,11 @@ public class StrokeMeshAnimator : MonoBehaviour
             gameObject.SetActive(true);
 
         ResetStrokes();
+        for (int i = 0; i < shadowRenderers.Count; i++)
+        {
+            if (shadowRenderers[i] != null)
+                shadowRenderers[i].enabled = true;
+        }
         activeLightOwner = this;
 
         if (parentTargetTransform != null)
@@ -674,19 +716,25 @@ public class StrokeMeshAnimator : MonoBehaviour
         for (int s = 0; s < strokeMaterials.Count; s++)
         {
             Material mat = strokeMaterials[s];
+            Material shadowMat = s < shadowMaterials.Count ? shadowMaterials[s] : null;
             float dur = strokeDurations[s];
             float t = 0f;
 
             while (t < 1f)
             {
                 t += Time.deltaTime / dur;
+                float clamped = Mathf.Clamp01(t);
                 if (mat != null)
-                    mat.SetFloat("_Progress", Mathf.Clamp01(t));
+                    mat.SetFloat("_Progress", clamped);
+                if (shadowMat != null)
+                    shadowMat.SetFloat("_Progress", clamped);
                 yield return null;
             }
 
             if (mat != null)
                 mat.SetFloat("_Progress", 1f);
+            if (shadowMat != null)
+                shadowMat.SetFloat("_Progress", 1f);
 
             if (s < strokeMaterials.Count - 1)
                 yield return new WaitForSeconds(pauseBetweenStrokes);
