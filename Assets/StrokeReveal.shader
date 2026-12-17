@@ -45,7 +45,7 @@ Shader "Custom/StrokeReveal"
 
             fixed4 frag (v2f i) : SV_Target
             {
-                clip(_Progress <= 0.0001 ? -1.0 : (_Progress - i.uv.x));
+                clip(_Progress >= 0.9999 ? 1.0 : (_Progress <= 0.0001 ? -1.0 : (_Progress - i.uv.x)));
 
                 float3 n = normalize(i.worldNormal);
                 float3 fakeLight = normalize(float3(0.25, 0.92, -0.30));
@@ -87,7 +87,7 @@ Shader "Custom/StrokeReveal"
 
             float4 fragShadow (v2f_shadow i) : SV_Target
             {
-                clip(_Progress <= 0.0001 ? -1.0 : (_Progress - i.uv.x));
+                clip(_Progress >= 0.9999 ? 1.0 : (_Progress <= 0.0001 ? -1.0 : (_Progress - i.uv.x)));
                 SHADOW_CASTER_FRAGMENT(i)
             }
             ENDCG

@@ -5516,7 +5516,7 @@ MonoBehaviour:
   - "B\xE9zierCurve"
   strokeRevealMaterial: {fileID: 2100000, guid: a1b2c3d4e5f64789901234567890abcd, type: 2}
   strokeColor: {r: 1, g: 0.1, b: 0.12, a: 1}
-  stroke1Duration: 2
+  stroke1Duration: 3.6
   pauseBetweenStrokes: 0.3
   stroke2Duration: 0.85
   stroke3Duration: 0.65

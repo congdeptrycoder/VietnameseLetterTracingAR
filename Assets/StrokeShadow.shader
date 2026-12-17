@@ -51,7 +51,7 @@ Shader "Custom/StrokeShadow"
 
             fixed4 frag (v2f i) : SV_Target
             {
-                clip(_Progress - i.uv.x);
+                clip(_Progress >= 0.9999 ? 1.0 : (_Progress <= 0.0001 ? -1.0 : (_Progress - i.uv.x)));
                 return _Color;
             }
             ENDCG
