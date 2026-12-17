@@ -2,15 +2,17 @@ Shader "Custom/ARShadowCatcher"
 {
     Properties
     {
-        _ShadowColor ("Màu và độ đậm bóng", Color) = (0, 0, 0, 0.42)
+        _ShadowColor ("Màu và độ đậm bóng", Color) = (0, 0, 0, 0.45)
     }
     SubShader
     {
         Tags { "Queue"="Transparent-1" "IgnoreProjector"="True" "RenderType"="Transparent" }
+        LOD 100
 
         Pass
         {
-            Tags { "LightMode" = "ForwardBase" }
+            Name "FORWARD"
+            Tags { "LightMode"="ForwardBase" }
             Blend SrcAlpha OneMinusSrcAlpha
             ZWrite Off
             Cull Back
@@ -22,6 +24,8 @@ Shader "Custom/ARShadowCatcher"
             #include "UnityCG.cginc"
             #include "AutoLight.cginc"
 
+            fixed4 _ShadowColor;
+
             struct appdata
             {
                 float4 vertex : POSITION;
@@ -32,8 +36,6 @@ Shader "Custom/ARShadowCatcher"
                 float4 pos : SV_POSITION;
                 SHADOW_COORDS(0)
             };
-
-            fixed4 _ShadowColor;
 
             v2f vert (appdata v)
             {
@@ -52,4 +54,5 @@ Shader "Custom/ARShadowCatcher"
             ENDCG
         }
     }
+    Fallback Off
 }
