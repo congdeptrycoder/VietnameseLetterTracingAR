@@ -42,7 +42,7 @@ public class StrokeMeshAnimator : MonoBehaviour
 
     [Header("Cấu hình đổ bóng AR xuống mặt thẻ")]
     public Material shadowCatcherMaterial;
-    public Vector3 cardLightEulerOffset = new Vector3(72f, -25f, 0f);
+    public Vector3 cardLightEulerOffset = new Vector3(52f, -35f, 0f);
 
     private readonly List<Material> strokeMaterials = new List<Material>();
     private readonly List<float> strokeDurations = new List<float>();
@@ -309,24 +309,23 @@ public class StrokeMeshAnimator : MonoBehaviour
 
     private void EnforceSharpARShadowSettings()
     {
-        // Đảm bảo bóng đổ AR ở khoảng cách thẻ 20cm luôn bật và sắc nét trên cả Android lẫn PC Editor
+        // Đảm bảo bóng đổ AR ở khoảng cách thẻ 20-50cm luôn bật và sắc nét trên cả Android lẫn PC Editor
         QualitySettings.shadows = ShadowQuality.All;
         QualitySettings.shadowResolution = ShadowResolution.High;
         QualitySettings.shadowProjection = ShadowProjection.StableFit;
         QualitySettings.shadowCascades = 1;
-        if (QualitySettings.shadowDistance > 6f || QualitySettings.shadowDistance < 1f)
-        {
-            QualitySettings.shadowDistance = 4.5f;
-        }
+        QualitySettings.shadowDistance = 2.0f;
+        QualitySettings.shadowNearPlaneOffset = 0.5f;
 
         Light dirLight = ResolveDirectionalLight();
         if (dirLight != null)
         {
             dirLight.shadows = LightShadows.Soft;
             dirLight.shadowStrength = 1f;
-            dirLight.shadowBias = 0.005f;
-            dirLight.shadowNormalBias = 0.05f;
-            dirLight.shadowNearPlane = 0.1f;
+            // Nét chữ 3D chỉ dày 3-8mm nên bias/normalBias phải rất nhỏ (<= 1mm) để không làm mất bóng
+            dirLight.shadowBias = 0.0008f;
+            dirLight.shadowNormalBias = 0.001f;
+            dirLight.shadowNearPlane = 0.05f;
             if (dirLight.intensity < 1.5f)
                 dirLight.intensity = 2.0f;
         }
@@ -385,7 +384,7 @@ public class StrokeMeshAnimator : MonoBehaviour
             if (catcherShader != null)
             {
                 catcherMat = new Material(catcherShader);
-                catcherMat.SetColor("_ShadowColor", new Color(0f, 0f, 0f, 0.20f));
+                catcherMat.SetColor("_ShadowColor", new Color(0f, 0f, 0f, 0.42f));
             }
         }
 
@@ -648,6 +647,13 @@ public class StrokeMeshAnimator : MonoBehaviour
             gameObject.SetActive(true);
 
         ResetStrokes();
+        EnsureShadowCatcherPlane();
+        if (runtimeShadowPlane != null)
+        {
+            MeshRenderer shadowMr = runtimeShadowPlane.GetComponent<MeshRenderer>();
+            if (shadowMr != null)
+                shadowMr.enabled = true;
+        }
         activeLightOwner = this;
 
         if (parentTargetTransform != null)

@@ -2,37 +2,54 @@ Shader "Custom/ARShadowCatcher"
 {
     Properties
     {
-        _ShadowColor ("Màu và độ đậm bóng", Color) = (0, 0, 0, 0.18)
+        _ShadowColor ("Màu và độ đậm bóng", Color) = (0, 0, 0, 0.42)
     }
     SubShader
     {
-        Tags { "Queue"="Geometry+1" "RenderType"="Opaque" }
-        Blend SrcAlpha OneMinusSrcAlpha
-        ZWrite On
+        Tags { "Queue"="Transparent-1" "IgnoreProjector"="True" "RenderType"="Transparent" }
 
-        CGPROGRAM
-        #pragma surface surf MatteShadow keepalpha noambient novertexlights nolightmap noforwardadd
-
-        fixed4 _ShadowColor;
-
-        struct Input
+        Pass
         {
-            float2 uv_MainTex;
-        };
+            Tags { "LightMode" = "ForwardBase" }
+            Blend SrcAlpha OneMinusSrcAlpha
+            ZWrite Off
+            Cull Back
 
-        half4 LightingMatteShadow (SurfaceOutput s, half3 lightDir, half atten)
-        {
-            half4 c;
-            c.rgb = _ShadowColor.rgb;
-            c.a = (1.0 - atten) * _ShadowColor.a;
-            return c;
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile_fwdbase
+            #include "UnityCG.cginc"
+            #include "AutoLight.cginc"
+
+            struct appdata
+            {
+                float4 vertex : POSITION;
+            };
+
+            struct v2f
+            {
+                float4 pos : SV_POSITION;
+                SHADOW_COORDS(0)
+            };
+
+            fixed4 _ShadowColor;
+
+            v2f vert (appdata v)
+            {
+                v2f o;
+                o.pos = UnityObjectToClipPos(v.vertex);
+                TRANSFER_SHADOW(o);
+                return o;
+            }
+
+            fixed4 frag (v2f i) : SV_Target
+            {
+                fixed atten = SHADOW_ATTENUATION(i);
+                fixed shadowAlpha = saturate(1.0 - atten) * _ShadowColor.a;
+                return fixed4(_ShadowColor.rgb, shadowAlpha);
+            }
+            ENDCG
         }
-
-        void surf (Input IN, inout SurfaceOutput o)
-        {
-            o.Albedo = _ShadowColor.rgb;
-            o.Alpha = 0.0;
-        }
-        ENDCG
     }
 }
