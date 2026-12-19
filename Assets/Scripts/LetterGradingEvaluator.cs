@@ -243,7 +243,7 @@ public class LetterGradingEvaluator : MonoBehaviour
         // Ưu tiên 1b (Android & Editor): Tự động nạp từ Resources/Chamdiem/word_<letterId> (đảm bảo luôn chạy trên APK)
         if (refTex == null)
         {
-            string resKey = (letterId == "ă") ? "aw" : letterId;
+            string resKey = NormalizeGradingLetterId(letterId);
             refTex = Resources.Load<Texture2D>($"Chamdiem/word_{resKey}");
         }
 

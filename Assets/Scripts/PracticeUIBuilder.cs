@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -59,10 +60,9 @@ public class PracticeUIBuilder : MonoBehaviour
 
     public TMP_FontAsset ResolvedFontAsset => KidsUITheme.BoldFont;
 
-    private Sprite cardASprite;
-    private Sprite cardAWSprite;
-    private Sprite traceGuideASprite;
-    private Sprite traceGuideAWSprite;
+    private static readonly string[] SupportedLetterKeys = { "a", "aw", "aa", "b", "c", "ow" };
+    private readonly Dictionary<string, Sprite> cardSpritesByKey = new Dictionary<string, Sprite>(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Sprite> traceGuideSpritesByKey = new Dictionary<string, Sprite>(StringComparer.OrdinalIgnoreCase);
     private bool isInitialized;
 
     public void Initialize(
@@ -133,10 +133,71 @@ public class PracticeUIBuilder : MonoBehaviour
 
     private void LoadLetterSprites()
     {
-        cardASprite = KidsUITheme.LoadIllustration("card_a") ?? KidsUITheme.LoadIllustration("guide_a");
-        cardAWSprite = KidsUITheme.LoadIllustration("card_aw") ?? KidsUITheme.LoadIllustration("guide_aw");
-        traceGuideASprite = KidsUITheme.LoadIllustration("trace_guide_a") ?? KidsUITheme.LoadIllustration("guide_a");
-        traceGuideAWSprite = KidsUITheme.LoadIllustration("trace_guide_aw") ?? KidsUITheme.LoadIllustration("guide_aw");
+        cardSpritesByKey.Clear();
+        traceGuideSpritesByKey.Clear();
+
+        for (int i = 0; i < SupportedLetterKeys.Length; i++)
+        {
+            string key = SupportedLetterKeys[i];
+            Sprite traceSp = KidsUITheme.LoadIllustration($"trace_guide_{key}") ?? KidsUITheme.LoadIllustration($"guide_{key}");
+            Sprite cardSp = KidsUITheme.LoadIllustration($"card_{key}") ?? KidsUITheme.LoadIllustration($"guide_{key}") ?? traceSp;
+            traceGuideSpritesByKey[key] = traceSp;
+            cardSpritesByKey[key] = cardSp;
+        }
+    }
+
+    private static string NormalizeLetterKey(string letterId)
+    {
+        string norm = string.IsNullOrEmpty(letterId) ? "a" : letterId.Trim().ToLowerInvariant();
+        switch (norm)
+        {
+            case "a2":
+            case "ă":
+                return "aw";
+            case "a3":
+            case "â":
+                return "aa";
+            case "o3":
+            case "ơ":
+                return "ow";
+            default:
+                return norm;
+        }
+    }
+
+    private Sprite ResolveCardSprite(string letterId)
+    {
+        string key = NormalizeLetterKey(letterId);
+        if (cardSpritesByKey.TryGetValue(key, out Sprite sp) && sp != null)
+            return sp;
+
+        Sprite dynamicSp = KidsUITheme.LoadIllustration($"card_{key}")
+            ?? KidsUITheme.LoadIllustration($"guide_{key}")
+            ?? KidsUITheme.LoadIllustration($"trace_guide_{key}");
+        if (dynamicSp != null)
+        {
+            cardSpritesByKey[key] = dynamicSp;
+            return dynamicSp;
+        }
+
+        return cardSpritesByKey.TryGetValue("a", out Sprite fallback) ? fallback : null;
+    }
+
+    private Sprite ResolveTraceGuideSprite(string letterId)
+    {
+        string key = NormalizeLetterKey(letterId);
+        if (traceGuideSpritesByKey.TryGetValue(key, out Sprite sp) && sp != null)
+            return sp;
+
+        Sprite dynamicSp = KidsUITheme.LoadIllustration($"trace_guide_{key}")
+            ?? KidsUITheme.LoadIllustration($"guide_{key}");
+        if (dynamicSp != null)
+        {
+            traceGuideSpritesByKey[key] = dynamicSp;
+            return dynamicSp;
+        }
+
+        return traceGuideSpritesByKey.TryGetValue("a", out Sprite fallback) ? fallback : null;
     }
 
     public void UpdateARScanHeader(string letterId, bool hasScanned)
@@ -169,7 +230,6 @@ public class PracticeUIBuilder : MonoBehaviour
     public void SetActiveLetterForScreens(string letterId)
     {
         string norm = string.IsNullOrEmpty(letterId) ? "a" : letterId.Trim().ToLowerInvariant();
-        bool isAW = (norm == "aw" || norm == "ă" || norm == "a2");
         string displayUpper = FormatLetterShort(norm).ToUpperInvariant();
 
         // Cập nhật màn hình chọn chế độ (Màn 4)
@@ -178,7 +238,7 @@ public class PracticeUIBuilder : MonoBehaviour
 
         if (ChoiceCenterCardImage != null)
         {
-            Sprite cardSp = isAW ? cardAWSprite : cardASprite;
+            Sprite cardSp = ResolveCardSprite(norm);
             ChoiceCenterCardImage.sprite = cardSp;
             ChoiceCenterCardImage.enabled = cardSp != null;
         }
@@ -189,7 +249,7 @@ public class PracticeUIBuilder : MonoBehaviour
 
         if (PhoneTraceGuideImage != null)
         {
-            Sprite guideSp = isAW ? traceGuideAWSprite : traceGuideASprite;
+            Sprite guideSp = ResolveTraceGuideSprite(norm);
             PhoneTraceGuideImage.sprite = guideSp;
             PhoneTraceGuideImage.gameObject.SetActive(IsTraceGuideVisible && guideSp != null);
         }
@@ -518,7 +578,7 @@ public class PracticeUIBuilder : MonoBehaviour
         SetAnchor(ChoiceSubtitleText.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -18f));
         ChoiceSubtitleText.GetComponent<RectTransform>().sizeDelta = new Vector2(300f, 48f);
 
-        GameObject cardImgGo = CreateSpriteImage("Img_CurrentLetterCard", centerCard.transform, cardASprite, new Vector2(280f, 375f));
+        GameObject cardImgGo = CreateSpriteImage("Img_CurrentLetterCard", centerCard.transform, ResolveCardSprite("a"), new Vector2(280f, 375f));
         cardImgGo.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, -24f);
         ChoiceCenterCardImage = cardImgGo.GetComponent<Image>();
 
@@ -701,7 +761,7 @@ public class PracticeUIBuilder : MonoBehaviour
                 guideRt.offsetMax = Vector2.zero;
 
                 PhoneTraceGuideImage = guideGo.GetComponent<Image>();
-                PhoneTraceGuideImage.sprite = traceGuideASprite;
+                PhoneTraceGuideImage.sprite = ResolveTraceGuideSprite("a");
                 PhoneTraceGuideImage.preserveAspect = true;
                 PhoneTraceGuideImage.color = Color.white;
                 PhoneTraceGuideImage.raycastTarget = false;

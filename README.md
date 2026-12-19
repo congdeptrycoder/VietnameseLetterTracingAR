@@ -2,11 +2,12 @@
 
 Ứng dụng thực tế tăng cường (**AR**) hỗ trợ dạy và luyện viết chữ cái
 - **Đối tượng**: Học sinh <= 6 tuổi
-- **Quét marker chữ AR (Vuforia Engine 11.4.4):** Hiển thị mô hình chữ 3D nổi khối chạy theo từng nét viết
+- **Bộ 5 chữ cái AR hỗ trợ đầy đủ (`ă`, `â`, `b`, `c`, `ơ`):** Có đủ mô hình 3D theo nét (`LetterAw.fbx`, `LetterAa.fbx`, `LetterB.fbx`, `LetterC.fbx`, `LetterOw.fbx`), thẻ nhận diện Vuforia (`letter_marker`), ảnh nét mẫu tập vẽ có đánh số thứ tự (`trace_guide_aw`, `trace_guide_aa`, `trace_guide_b`, `trace_guide_c`, `trace_guide_ow`), ảnh đối chiếu chấm điểm (`word_aw`, `word_aa`, `word_b`, `word_c`, `word_ow`) và luật kiểm tra thứ tự/hướng kéo nét riêng cho từng chữ.
+- **Quét marker chữ AR (Vuforia Engine 11.4.4):** Hiển thị mô hình chữ 3D nổi khối chạy theo từng nét viết (`StrokeReveal`) kết hợp đổ bóng mềm xuống mặt thẻ (`StrokeShadow`).
 - **Tương tác nút AR 3D ngoài đời thực:** Bấm nút AR 3D đặt cạnh thẻ giấy hoặc đặt trên mặt bàn bằng thao tác chạm màn hình hoặc **chụm ngón trỏ + ngón cái (`Pinch-to-Click`)** trước camera; có chế độ **Ẩn nút 2D** để tương tác hoàn toàn trong không gian AR.
-- **Luyện viết trên máy (Màn hình cảm ứng):** Vở 4 ô ly tiểu học chuẩn, có lớp nét chữ mẫu mờ đánh số thứ tự & chiều kéo nét (bật/tắt được), nút xóa viết lại nhanh.
+- **Luyện viết trên máy (Màn hình cảm ứng):** Vở 4 ô ly tiểu học chuẩn, có lớp nét chữ mẫu mờ đánh số thứ tự & chiều kéo nét cho từng chữ cái (bật/tắt được), nút xóa viết lại nhanh.
 - **Luyện viết trên giấy vở ô ly thật:** Sử dụng **Vuforia Ground Plane (ARCore)** đặt 3 nút AR lên mặt bàn, chụp ảnh từ camera AR, tự động **nắn phối cảnh toán học Homography 3×3 về góc nhìn thẳng 90°**, tách trang giấy trắng, khử dòng kẻ ô ly xanh và trích xuất nét bút.
-- **Chấm điểm tự động & Khen thưởng Lớp 1:** Chuẩn hóa bộ xương nét chữ (**Zhang-Suen Skeletonization**) + chấm độ khớp **Dilated IoU** + kiểm tra **thứ tự và hướng kéo nét**, trả về màn hình Cúp vàng, 1–3 Ngôi sao động, ảnh đối chiếu nét viết và lời nhắc thân thiện (font **Montserrat** chữ to, nút bo tròn kèm biểu tượng trực quan).
+- **Chấm điểm tự động & Khen thưởng Lớp 1:** Chuẩn hóa bộ xương nét chữ (**Zhang-Suen Skeletonization**) + chấm độ khớp **Dilated IoU** + kiểm tra **thứ tự và hướng kéo nét** (đầy đủ cho cả `a`, `ă`, `â`, `b`, `c`, `ơ`), trả về màn hình Cúp vàng, 1–3 Ngôi sao động, ảnh đối chiếu nét viết và lời nhắc thân thiện (font **Montserrat** chữ to, nút bo tròn kèm biểu tượng trực quan).
 
 ---
 
@@ -44,9 +45,12 @@ Dự án được thiết kế với **Android là nền tảng xuất bản ch�
 - **Hỗ trợ nhận diện mặt bàn (ARCore):** Vào **CH Play (Google Play Store)** kiểm tra và cài đặt / cập nhật **Google Play Services for AR** để tính năng quét mặt bàn thật trong chế độ *Viết trên giấy* hoạt động ổn định nhất.
 
 ### 2.3. Học cụ chuẩn bị cho buổi học / kiểm thử
-1. **Thẻ chữ cái AR (Marker):** In màu hoặc đen trắng rõ nét trên giấy A4/A5 phẳng (không cán bóng lóa), hoặc mở ảnh trực tiếp trên một màn hình máy tính/máy tính bảng khác để quét thử:
-   - Thẻ chữ **a**: `Assets/Editor/Vuforia/ImageTargetTextures/LetterDB/a_scaled.jpg`
-   - Thẻ chữ **ă**: `Assets/Editor/Vuforia/ImageTargetTextures/LetterDB/aw_scaled.jpg`
+1. **5 Thẻ chữ cái AR (Marker):** In màu rõ nét trên giấy A4/A5 phẳng (không cán bóng lóa), hoặc mở ảnh trực tiếp trên một màn hình máy tính/máy tính bảng khác để quét thử (nằm trong thư mục `Assets/DataLetter/markers/`):
+   - Thẻ chữ **ă** (`ImageTarget_a2`): `Assets/DataLetter/markers/a2.jpg`
+   - Thẻ chữ **â** (`ImageTarget_a3`): `Assets/DataLetter/markers/a3.jpg`
+   - Thẻ chữ **b** (`ImageTarget_b`): `Assets/DataLetter/markers/b.jpg`
+   - Thẻ chữ **c** (`ImageTarget_c`): `Assets/DataLetter/markers/c.jpg`
+   - Thẻ chữ **ơ** (`ImageTarget_o3`): `Assets/DataLetter/markers/o3.jpg`
 2. **Vở 4 ô ly tiểu học + bút viết rõ nét** (bút mực tím/xanh đậm/đen hoặc bút chì đậm 2B trở lên) để trải nghiệm chế độ **Viết trên giấy**.
 
 ---
@@ -69,6 +73,12 @@ Nếu đã clone trước đó, cập nhật bản mới nhất bằng:
 ```bash
 git pull origin main
 ```
+
+> [!TIP]
+> **Lưu ý khi `git pull origin main` sang máy khác:**
+> - Hai file `.tgz` nằm trong `.gitignore` nên `git pull` **không làm mất** 2 file bạn đã đặt sẵn trong `Packages/`.
+> - Thư mục `.utmp/` (cache biên dịch CMake/NDK cục bộ của Unity 6) đã được đưa vào `.gitignore` để tránh lỗi sai đường dẫn NDK giữa các máy tính khác nhau khi build `.apk`.
+> - **Bắt buộc giữ kết nối Internet** khi mở lại dự án trong **Unity `6000.6.9f1`** sau khi `clone` hoặc `pull` để Unity Package Manager tự tải/đồng bộ toàn bộ các gói trong `Packages/manifest.json` (URP `17.7.0`, Input System `1.20.1`, uGUI `2.6.0`, Netcode/Multiplayer/Transport...) vào `Library/PackageCache/` và tự import đầy đủ bộ ảnh mẫu mới (`Assets/Resources/UISprites/trace_guide_*.png` & `Assets/Resources/Chamdiem/word_*.png`).
 
 ### Bước 2: Tải gói MediaPipe Unity Plugin `0.16.3`
 1. Truy cập trang Releases: <https://github.com/homuler/MediaPipeUnityPlugin/releases/tag/v0.16.3>
@@ -122,8 +132,10 @@ Get-ChildItem Packages\*.tgz | Select-Object Name, @{n='MB';e={[math]::Round($_.
 2. Chọn nền tảng **Android** ở cột bên trái:
    - Nếu bên cạnh mục Android chưa có nhãn **Active**, hãy bấm nút **Switch Platform** và đợi Unity chuyển đổi xong.
 3. Kiểm tra danh sách **Scene List** (Scenes In Build):
-   - Đảm bảo **`Assets/Scenes/SampleScene.unity`** đã được **tích chọn (`✓`)**.
-   - Bỏ tích các scene mẫu không dùng (như `Assets/SamplesResources/Scenes/0-Main.unity`).
+   - Đảm bảo **`Assets/Scenes/SampleScene.unity`** đã được **tích chọn (`✓`)** (đã cấu hình sẵn trong repo).
+   - Giữ trạng thái bỏ tích đối với scene mẫu không dùng (`Assets/SamplesResources/Scenes/0-Main.unity`).
+4. Kiểm tra **Edit > Preferences > External Tools**:
+   - Đảm bảo đã tích chọn đủ 4 mục đi kèm Unity `6000.6.9f1`: **JDK**, **Android SDK**, **Android NDK**, và **Gradle Installed with Unity (recommended)**.
 
 ### Bước 3: Kiểm tra thông số `Player Settings` cho Android
 Mở **Edit > Project Settings > Player** (chọn tab biểu tượng **Android**) và kiểm tra các mục sau (dự án đã thiết lập sẵn, chỉ cần đối chiếu lại):
@@ -170,15 +182,15 @@ Bạn có thể chọn **1 trong 2 cách** sau:
 2. **Màn hình Chờ (`BÉ VUI HỌC CHỮ CÁI LỚP 1`):**
    - Cầm ngang điện thoại, bấm nút lớn màu xanh lá **[ ▶ BẮT ĐẦU TẬP VIẾT ]**.
 3. **Quét thẻ chữ & Xem mô hình 3D đổ bóng:**
-   - Hướng camera vào thẻ chữ **`a`** hoặc thẻ chữ **`ă`**.
-   - Mô hình chữ 3D màu đỏ nổi trên mặt thẻ sẽ tự động vẽ lần lượt theo đúng thứ tự từng nét (chữ `a` 2 nét, chữ `ă` đủ 3 nét gồm cả dấu trăng), đồng thời đổ bóng mềm xuống mặt thẻ giấy.
+   - Hướng camera vào bất kỳ thẻ nào trong **5 thẻ chữ cái (`ă`, `â`, `b`, `c`, `ơ`)** tại `Assets/DataLetter/markers/`.
+   - Mô hình chữ 3D màu đỏ nổi trên mặt thẻ sẽ tự động vẽ lần lượt theo đúng thứ tự từng nét, đồng thời đổ bóng mềm xuống mặt thẻ giấy.
    - Bên cạnh thẻ giấy xuất hiện **2 nút AR 3D ngoài đời** (`XEM LẠI`, `TẬP VIẾT`) song song với các nút lớn trên màn hình:
      - Bạn có thể chạm trực tiếp lên nút trên màn hình, **hoặc** đưa bàn tay ra trước camera sau để con trỏ nhận diện đầu ngón trỏ (`#8`), di chuyển vào nút AR 3D rồi **chụm ngón trỏ với ngón cái (`Pinch-to-Click`)** để bấm nút ngoài không gian thực!
      - Bấm nút **[ ẨN NÚT ]** ở góc trên bên phải nếu muốn ẩn toàn bộ nút 2D để học sinh tương tác 100% với các nút AR 3D ngoài đời.
 4. **Chọn chế độ tập viết:**
    - Bấm **[ TẬP VIẾT ]** → chọn **[ VIẾT TRÊN MÁY ]** hoặc **[ VIẾT TRÊN GIẤY ]**.
 5. **Chế độ Viết trên máy:**
-   - Bé dùng ngón tay đồ theo nét chữ mẫu mờ có đánh số thứ tự `1`, `2`, `(3)` và mũi tên chỉ hướng trên nền vở 4 ô ly.
+   - Bé dùng ngón tay đồ theo nét chữ mẫu mờ tương ứng đúng chữ vừa quét (`ă`, `â`, `b`, `c`, `ơ`) có đánh số thứ tự và mũi tên chỉ hướng trên nền vở 4 ô ly.
    - Có thể bấm **[ ẨN MẪU / HIỆN MẪU ]** để thử tự viết không nhìn mẫu, bấm **[ XÓA VIẾT LẠI ]** để làm sạch bảng, và bấm **[ HOÀN THÀNH ]** để chấm điểm.
 6. **Chế độ Viết trên giấy:**
    - Lần đầu vào chế độ, hướng camera xuống mặt bàn đủ sáng và giữ máy ổn định 1–2 giây để **Vuforia Ground Plane** tự động neo cố định **3 nút AR 3D (`QUAY LẠI`, `THỬ LẠI`, `HOÀN THÀNH`)** lên mặt bàn.
@@ -206,5 +218,7 @@ Bạn có thể chọn **1 trong 2 cách** sau:
   - Đảm bảo điện thoại đã cài **Google Play Services for AR** từ CH Play, mặt bàn có vân/họa tiết tự nhiên (tránh mặt kính trong suốt hoặc mặt bàn trắng trơn lóa sáng) và lia nhẹ điện thoại nhìn nghiêng xuống mặt bàn cách khoảng 35–50 cm. Bạn vẫn luôn có thể bấm 3 nút 2D ở đáy màn hình để chụp và chấm điểm bình thường.
 - **Lỗi `SDK / NDK not found` hoặc `Gradle build failed` khi bấm Build:**
   - Vào **Edit > Preferences > External Tools** trong Unity, tích chọn đủ các ô **JDK / Android SDK / Android NDK / Gradle Installed with Unity (recommended)**.
+- **Lỗi `CMake / Ninja / NDK path mismatch` khi pull sang máy mới (ổ cài Unity khác nhau):**
+  - Đóng Unity, xóa thư mục `.utmp/` (và `Library/Bee/` nếu cần) ngay tại thư mục gốc dự án, sau đó mở lại Unity và bấm **Build** để Unity tự sinh lại đường dẫn NDK/CMake đúng theo máy của bạn.
 - **Con trỏ bàn tay Hand Tracking bị ngược chiều khi test bằng Webcam trên PC:**
   - Chọn đối tượng `PracticeFlowController` khi đang chạy (hoặc cấu hình trên `MediaPipeVuforiaHandTracker`) và bật/tắt tùy chọn `Mirror Horizontal` nếu dùng webcam gương phía trước.

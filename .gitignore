@@ -5,6 +5,8 @@
 [Bb]uilds/
 [Ll]ogs/
 [Uu]ser[Ss]ettings/
+.utmp/
+[Uu]tmp/
 .vs/
 .idea/
 *.csproj

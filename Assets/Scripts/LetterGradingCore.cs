@@ -842,7 +842,9 @@ public static class LetterGradingCore
             return;
 
         string normId = (letterId ?? "a").Trim().ToLowerInvariant();
-        bool isAW = (normId == "aw" || normId == "ă");
+        if (normId == "ă" || normId == "a2") normId = "aw";
+        else if (normId == "â" || normId == "a3") normId = "aa";
+        else if (normId == "ơ" || normId == "o3") normId = "ow";
 
         // Tính khung bao tổng thể để lọc bỏ các chấm chạm tay vô tình rất nhỏ
         float gMinX = float.MaxValue, gMaxX = float.MinValue;
@@ -886,6 +888,160 @@ public static class LetterGradingCore
         result.HasStrokeOrderCheck = true;
         result.StrokeCount = mainStrokes.Count;
 
+        // ---- Nhánh 1 nét: chữ 'c' ----
+        if (normId == "c")
+        {
+            List<Vector2> s1c = mainStrokes[0];
+            GetStrokeStats(s1c, out Vector2 c1c, out _, out float w1c, out float h1c);
+            float areaC = ComputeSignedArea(s1c, c1c);
+            if (areaC < -0.045f * Mathf.Max(1f, w1c * h1c))
+            {
+                result.IsStrokeOrderCorrect = false;
+                result.StrokeOrderFeedback = "Mẹo nhỏ: Khi viết chữ c, bé đặt bút phía trên bên phải rồi vòng cong sang trái (ngược chiều kim đồng hồ) nhé!";
+                result.EarnedStars = ComputeStars(result.AccuracyPercent, false);
+                return;
+            }
+
+            result.IsStrokeOrderCorrect = true;
+            result.StrokeOrderFeedback = mainStrokes.Count > 1
+                ? "Bé viết đúng hướng nét chữ c rồi! Lần sau bé viết liền mạch trong 1 nét cong sẽ càng đẹp hơn nhé!"
+                : "Bé viết chữ c đúng hướng trong 1 nét liền mạch! Giỏi quá!";
+            result.EarnedStars = ComputeStars(result.AccuracyPercent, true);
+            return;
+        }
+
+        // ---- Nhánh 1 nét: chữ 'b' ----
+        if (normId == "b")
+        {
+            List<Vector2> s1b = mainStrokes[0];
+            Vector2 startB = s1b[0];
+            if (startB.x > gMinX + totalW * 0.60f && startB.y > gMinY + totalH * 0.65f)
+            {
+                result.IsStrokeOrderCorrect = false;
+                result.StrokeOrderFeedback = "Mẹo nhỏ: Khi viết chữ b, bé bắt đầu từ nét hất bên trái đi lên vòng khuyết trên rồi mới kéo xuống nhé!";
+                result.EarnedStars = ComputeStars(result.AccuracyPercent, false);
+                return;
+            }
+
+            result.IsStrokeOrderCorrect = true;
+            result.StrokeOrderFeedback = mainStrokes.Count > 1
+                ? "Bé viết đúng hướng chữ b rồi! Lần sau bé cố gắng kéo liền mạch 1 nét không nhấc bút nhé!"
+                : "Bé viết chữ b liền mạch 1 nét thật khéo! Giỏi quá!";
+            result.EarnedStars = ComputeStars(result.AccuracyPercent, true);
+            return;
+        }
+
+        // ---- Nhánh 2 nét: chữ 'ơ' (ow) ----
+        if (normId == "ow")
+        {
+            if (mainStrokes.Count < 2)
+            {
+                result.IsStrokeOrderCorrect = false;
+                result.StrokeOrderFeedback = "Mẹo nhỏ: Chữ ơ gồm 2 nét (nét 1: vòng tròn o, nét 2: dấu râu nhỏ bên phải phía trên), bé viết đủ 2 nét nhé!";
+                result.EarnedStars = ComputeStars(result.AccuracyPercent, false);
+                return;
+            }
+
+            List<Vector2> o1 = mainStrokes[0];
+            List<Vector2> o2 = mainStrokes[1];
+            GetStrokeStats(o1, out Vector2 co1, out _, out float wo1, out float ho1);
+            GetStrokeStats(o2, out Vector2 co2, out _, out _, out _);
+
+            if (co1.x > co2.x + totalW * 0.08f)
+            {
+                result.IsStrokeOrderCorrect = false;
+                result.StrokeOrderFeedback = "Mẹo nhỏ: Bé viết nét 1 (vòng tròn chữ o) trước, rồi mới thêm nét 2 (dấu râu bên phải) nhé!";
+                result.EarnedStars = ComputeStars(result.AccuracyPercent, false);
+                return;
+            }
+
+            float areaO = ComputeSignedArea(o1, co1);
+            if (areaO < -0.045f * Mathf.Max(1f, wo1 * ho1))
+            {
+                result.IsStrokeOrderCorrect = false;
+                result.StrokeOrderFeedback = "Mẹo nhỏ: Ở nét 1 (chữ o), bé vòng bút sang bên trái trước (ngược chiều kim đồng hồ) nhé!";
+                result.EarnedStars = ComputeStars(result.AccuracyPercent, false);
+                return;
+            }
+
+            result.IsStrokeOrderCorrect = true;
+            result.StrokeOrderFeedback = mainStrokes.Count > 3
+                ? "Bé viết đúng hướng nét chữ ơ rồi! Lần sau bé viết gọn trong 2 nét sẽ càng đẹp hơn nhé!"
+                : "Bé viết chữ ơ đúng thứ tự và hướng kéo cả 2 nét! Giỏi quá!";
+            result.EarnedStars = ComputeStars(result.AccuracyPercent, true);
+            return;
+        }
+
+        // ---- Nhánh chữ 'â' (aa: 4 nét chuẩn, chấp nhận nhẹ 3 nét nếu viết liền dấu mũ ^) ----
+        if (normId == "aa")
+        {
+            bool hasTopHat = false;
+            for (int i = 0; i < mainStrokes.Count; i++)
+            {
+                GetStrokeStats(mainStrokes[i], out Vector2 c, out _, out _, out float sh);
+                if (c.y > gMinY + totalH * 0.70f && sh < totalH * 0.40f)
+                    hasTopHat = true;
+            }
+
+            if (mainStrokes.Count < 3)
+            {
+                result.IsStrokeOrderCorrect = false;
+                result.StrokeOrderFeedback = !hasTopHat
+                    ? "Mẹo nhỏ: Bé nhớ thêm dấu mũ (nét 3 và nét 4) ở trên đầu chữ â nhé!"
+                    : "Mẹo nhỏ: Chữ â gồm thân chữ (nét 1 bụng tròn, nét 2 nét móc) và dấu mũ (nét 3, 4), bé viết đủ nét nhé!";
+                result.EarnedStars = ComputeStars(result.AccuracyPercent, false);
+                return;
+            }
+
+            List<Vector2> a1 = mainStrokes[0];
+            List<Vector2> a2 = mainStrokes[1];
+            GetStrokeStats(a1, out Vector2 ca1, out _, out float wa1, out float ha1);
+            GetStrokeStats(a2, out Vector2 ca2, out float minYa2, out _, out float ha2);
+
+            if (ca1.y > ca2.y && ca1.y > gMinY + totalH * 0.68f && ha1 < totalH * 0.42f)
+            {
+                result.IsStrokeOrderCorrect = false;
+                result.StrokeOrderFeedback = "Mẹo nhỏ: Bé viết thân chữ ở dưới trước (nét 1, nét 2), rồi mới viết dấu mũ (nét 3, 4) cuối cùng nhé!";
+                result.EarnedStars = ComputeStars(result.AccuracyPercent, false);
+                return;
+            }
+
+            if (ca1.x > ca2.x + totalW * 0.08f)
+            {
+                result.IsStrokeOrderCorrect = false;
+                result.StrokeOrderFeedback = "Mẹo nhỏ: Bé viết nét 1 (bụng tròn bên trái) trước, rồi đến nét 2 (nét móc), cuối cùng là dấu mũ nhé!";
+                result.EarnedStars = ComputeStars(result.AccuracyPercent, false);
+                return;
+            }
+
+            float areaA1 = ComputeSignedArea(a1, ca1);
+            if (areaA1 < -0.045f * Mathf.Max(1f, wa1 * ha1))
+            {
+                result.IsStrokeOrderCorrect = false;
+                result.StrokeOrderFeedback = "Mẹo nhỏ: Ở nét 1 (bụng tròn), bé vòng bút sang bên trái trước (ngược chiều kim đồng hồ) nhé!";
+                result.EarnedStars = ComputeStars(result.AccuracyPercent, false);
+                return;
+            }
+
+            if (a2[0].y < minYa2 + ha2 * 0.40f && a2[a2.Count - 1].y > minYa2 + ha2 * 0.62f)
+            {
+                result.IsStrokeOrderCorrect = false;
+                result.StrokeOrderFeedback = "Mẹo nhỏ: Ở nét 2 (nét móc), bé kéo thẳng từ trên xuống dưới rồi mới hất móc lên nhé!";
+                result.EarnedStars = ComputeStars(result.AccuracyPercent, false);
+                return;
+            }
+
+            result.IsStrokeOrderCorrect = true;
+            result.StrokeOrderFeedback = mainStrokes.Count == 3
+                ? "Bé viết chữ â rất tốt! Lần sau bé có thể tách dấu mũ thành nét 3 (lên) và nét 4 (xuống) đúng chuẩn nhé!"
+                : (mainStrokes.Count > 5
+                    ? "Bé viết đúng hướng nét chữ â rồi! Lần sau bé viết gọn trong 4 nét sẽ càng đẹp hơn nhé!"
+                    : "Bé viết chữ â đúng thứ tự và hướng kéo cả 4 nét! Giỏi quá!");
+            result.EarnedStars = ComputeStars(result.AccuracyPercent, true);
+            return;
+        }
+
+        bool isAW = (normId == "aw");
         int expectedStrokes = isAW ? 3 : 2;
 
         // 1. Kiểm tra thiếu nét
