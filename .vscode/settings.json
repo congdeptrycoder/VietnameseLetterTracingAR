@@ -67,6 +67,6 @@
         "*.sln": "*.csproj",
         "*.slnx": "*.csproj"
     },
-    "dotnet.defaultSolution": "VietnameseLetterTracingAR.slnx",
+    "dotnet.defaultSolution": "VietnameseLetterTracing_Android.slnx",
     "dotnet.enableWorkspaceBasedDevelopment": false
 }

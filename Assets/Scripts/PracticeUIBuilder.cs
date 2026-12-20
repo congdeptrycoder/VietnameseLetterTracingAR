@@ -572,15 +572,19 @@ public class PracticeUIBuilder : MonoBehaviour
             "ChoiceSubtitleText",
             centerCard.transform,
             "ĐANG HỌC: CHỮ A",
-            30f,
+            23f, // Giảm từ 30f xuống 23f
             FontStyles.Bold,
             KidsUITheme.CandyPurple);
         SetAnchor(ChoiceSubtitleText.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -18f));
-        ChoiceSubtitleText.GetComponent<RectTransform>().sizeDelta = new Vector2(300f, 48f);
+        ChoiceSubtitleText.GetComponent<RectTransform>().sizeDelta = new Vector2(316f, 44f);
+        ChoiceSubtitleText.enableAutoSizing = true;
+        ChoiceSubtitleText.fontSizeMin = 18f;
+        ChoiceSubtitleText.fontSizeMax = 24f;
 
         GameObject cardImgGo = CreateSpriteImage("Img_CurrentLetterCard", centerCard.transform, ResolveCardSprite("a"), new Vector2(280f, 375f));
         cardImgGo.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, -24f);
         ChoiceCenterCardImage = cardImgGo.GetComponent<Image>();
+        ChoiceCenterCardImage.preserveAspect = true;
 
         // Thẻ bên trái: VIẾT TRÊN MÁY
         ChoicePhoneButton = BuildLargeModeCard(
